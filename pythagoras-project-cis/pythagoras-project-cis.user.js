@@ -1,30 +1,33 @@
 // ==UserScript==
 // @name         Pythagoras Project - CIS
 // @namespace    https://torn.com/
-// @version      3.0.4b
+// @version      3.4.3
 // @description  Company Intelligence System for Torn company training, staff, analytics, and local reporting.
 // @author       MoDuL [4022159]
 // @match        https://www.torn.com/companies.php*
 // @copyright    2026 MoDuL. All rights reserved.
 // @license      All Rights Reserved
-// @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setClipboard
-// @grant        GM.addStyle
+// @grant        GM_getResourceText
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @grant        GM.deleteValue
 // @grant        GM.xmlHttpRequest
 // @grant        GM.setClipboard
+// @grant        GM.getResourceText
 // @grant        unsafeWindow
-// @updateURL    https://modulah.github.io/pythagoras-project-cis/pythagoras-project-cis.user.js
-// @downloadURL  https://modulah.github.io/pythagoras-project-cis/pythagoras-project-cis.user.js
+// @resource     pythagorasCisStyles https://modulah.github.io/assets/css/pythagoras-project-cis/pythagoras-project-cis-3.3.7.min.css
 // @connect      api.torn.com
 // @connect      pp-api.sokin.xyz
-// @run-at       document-end
+// @connect      api.greasyfork.org
+// @connect      modulah.github.io
+// @run-at       document-start
+// @downloadURL https://update.greasyfork.org/scripts/580933/Pythagoras%20Project%20-%20CIS.user.js
+// @updateURL https://update.greasyfork.org/scripts/580933/Pythagoras%20Project%20-%20CIS.meta.js
 // ==/UserScript==
 
 /*
@@ -44,10 +47,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     staffEditsKey: 'pp_cis_staff_card_edits_v2',
     ledgerPendingKey: 'pp_cis_ledger_pending_v2',
     syncCacheKey: 'pp_cis_sync_cache_v1',
+    sessionIdentityKey: 'pp_cis_verified_session_identity_v1',
     notificationDismissalsKey: 'pp_cis_notification_dismissals_v1',
     uiPreferencesKey: 'pp_cis_ui_preferences_v1',
     stockEditsKey: 'pp_cis_stock_edits_v1',
-    version: '3.0.4b',
+    testimonialsKey: 'pp_cis_testimonials_v1',
+    ownerUserId: '4022159',
+    testimonialThreadId: '16558556',
+    testimonialThreadUrl: 'https://www.torn.com/forums.php#/p=threads&f=67&t=16558556&b=0&a=0',
+    version: '3.4.3',
+    greasyForkScriptId: 580933,
+    greasyForkApiUrl: 'https://api.greasyfork.org/en/scripts/580933.json',
+    greasyForkPageUrl: 'https://greasyfork.org/en/scripts/580933-pythagoras-project-cis',
     popupName: 'pythagoras-cis-popup'
   };
 
@@ -56,9 +67,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     - Local browser storage is limited to apiKey, userId, username, and companyId.
     - Company data, staff data, analytics, planner data, stock history,
       notifications, and persistent UI preferences belong in the Pythagoras backend.
-    - The Torn API key is sent only to verify the current user/company and to process
-      explicit sync actions. The script does not run background scraping or automatic
-      multi-request chains.
+    - The Torn API key is sent at startup to verify the current user, company, and
+      director role before a workspace is loaded, and again for explicit sync actions.
+      The script does not run background scraping.
     - Older company data can be archived/compressed server-side.
   */
 
@@ -66,7 +77,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
   const BUILD_CONFIG = {
     enabled: true,
     buildName: '',
-    faqUrl: 'https://modulah.github.io/',
+    faqUrl: 'https://modulah.github.io/pythagoras-project-cis/faq.html',
     bugReportUrl: 'https://discord.com/channels/1492449197729775817/1493218818078806046',
     contactUrl: 'https://www.torn.com/messages.php#/p=compose&XID=4022159',
     apiBaseUrl: 'https://pp-api.sokin.xyz',
@@ -74,6 +85,70 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     lockSupportLinks: true
   };
   // PP_CIS_BUILD_CONFIG_END
+
+  // Public historical CIS credits from the VM; names verified with Torn on 2026-08-31.
+  // No keys or payment details. MoDuL [4022159] is excluded at the owner's request.
+  const SUPPORTERS = {
+    updatedAt: '2026-08-31',
+    rows: [
+      { at: '2026-08-30T23:09:56.474+00:00', dateSource: 'license', name: 'Star_Vader', userId: '3855001', pack: 'Ultimate' },
+      { at: '2026-08-19T17:56:20.418+00:00', dateSource: 'license', name: 'ELKI', userId: '4203426', pack: 'Ultimate' },
+      { at: '2026-07-27T10:45:37.894203+00:00', dateSource: 'purchase', name: 'rat_trap01', userId: '3272044', pack: 'Company Booster' },
+      { at: '2026-07-23T08:57:57.417+00:00', dateSource: 'license', name: 'XDIRECTORX', userId: '3340588', pack: 'Ultimate' },
+      { at: '2026-07-23T02:36:39.68363+00:00', dateSource: 'purchase', name: 'Ampsul', userId: '1609122', pack: 'Ultimate' },
+      { at: '2026-07-11T14:43:19.582502+00:00', dateSource: 'purchase', name: 'woyzer', userId: '2282863', pack: 'Ultimate' },
+      { at: '2026-07-11T09:47:31.522828+00:00', dateSource: 'purchase', name: 'Stylite', userId: '3270760', pack: 'Ultimate' },
+      { at: '2026-05-01T09:37:15.107635+00:00', dateSource: 'purchase', name: 'VAL', userId: '3275003', pack: 'Ultimate' },
+      { at: '2026-04-30T12:14:30.774788+00:00', dateSource: 'license', name: 'R4G3RUNN3R', userId: '3877028', pack: 'Ultimate' }
+    ],
+    freeHolders: [
+      { name: '3rd_Eye', userId: '1262874' },
+      { name: 'AceToHaze', userId: '2150821' },
+      { name: 'ANENO', userId: '3892600' },
+      { name: 'Araglev', userId: '2899213' },
+      { name: 'Arnold_', userId: '3044510' },
+      { name: 'barbir', userId: '2801498' },
+      { name: 'CarlZhuo', userId: '3267996' },
+      { name: 'Celestial', userId: '2665269' },
+      { name: 'Focus-', userId: '1741291' },
+      { name: 'Fucker', userId: '3250340' },
+      { name: 'Gaara1', userId: '3397491' },
+      { name: 'GFOUR', userId: '3498427' },
+      { name: 'Gilligan', userId: '3654279' },
+      { name: 'GR33NM4MB4', userId: '2539511' },
+      { name: 'Heinsberg', userId: '4430725' },
+      { name: 'Hpuddin', userId: '3662957' },
+      { name: 'Humerm', userId: '3838587' },
+      { name: 'Hungry-Duck-5', userId: '1601397' },
+      { name: 'iGotFrog', userId: '4163039' },
+      { name: 'Jock_McStrap', userId: '2823392' },
+      { name: 'Jolufoco', userId: '4253700' },
+      { name: 'joshuap1', userId: '3672467' },
+      { name: 'Kaedynn', userId: '3253015' },
+      { name: 'King108', userId: '2798364' },
+      { name: 'Limabean98', userId: '2355299' },
+      { name: 'Lindrena', userId: '2977584' },
+      { name: 'Minizikia', userId: '2241598' },
+      { name: 'Nobel', userId: '4185553' },
+      { name: 'Obliviate99', userId: '4325416' },
+      { name: 'PhilMangano', userId: '4076421' },
+      { name: 'powerman5k', userId: '2581953' },
+      { name: 'Queen', userId: '1662219' },
+      { name: 'ReesGrey', userId: '4130241' },
+      { name: 'Renni_', userId: '4183887' },
+      { name: 'Retrac33', userId: '3121191' },
+      { name: 'SanBanda', userId: '4161136' },
+      { name: 'ShadowCreeper', userId: '3142310' },
+      { name: 'Stoned', userId: '3627125' },
+      { name: 'Systoned', userId: '3583736' },
+      { name: 'Talha359', userId: '3943118' },
+      { name: 'Thee_Doctor', userId: '4400919' },
+      { name: 'ThreshCurse', userId: '2900072' },
+      { name: 'Winguem', userId: '2862329' },
+      { name: 'WohWill', userId: '2607116' },
+      { name: 'Yees-', userId: '4330010' }
+    ]
+  };
 
   const DEFAULTS = {
     version: APP.version,
@@ -83,6 +158,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     planner: { startDate: '', daysToPlan: 14, mode: 'auto', generatedAt: '', days: [], manualSlots: {}, trainingQueue: null, completedDates: {}, sponsoredRotation: { order: [], lastTrainedIdentity: '', updatedAt: '' } },
     staff: { current: [], past: [], directorsCurrent: [], directorsPast: [], timeline: [], efficiencyHistory: [], localEdits: {}, localEditVersion: 0 },
     analytics: { weeks: [] },
+    testimonials: { threadId: APP.testimonialThreadId, posts: [], lastSynced: '', nextUrl: '' },
+    sync: { endpointStatus: {}, lastSummary: '', companyTransition: null, workspaceLoadError: '' },
     company: {
       profile: {
         lastSynced: '',
@@ -122,9 +199,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       stock: { lastSynced: '', items: [] },
       stockSettings: {},
       stockHistory: [],
+      stockOrders: [],
+      stockOrderSync: { lastSynced: '', nextUrl: '', nextTo: 0, coverage: [] },
       adBudgetHistory: [],
       adBudgetChangeEvents: [],
       adBudgetLogSync: { firstBackfillDone: false, lastSynced: '', oldestTimestamp: 0, latestTimestamp: 0, fetchedPages: 0, lastError: '' },
+      staffLogSync: { lastSynced: '', fetched: 0, pages: 0, trainingRows: 0, wageChanges: 0, roleChanges: 0, lastError: '' },
       operatingCostHistory: [],
       newsSync: { firstBackfillDone: false, earliestTimestamp: 0, oldestTimestamp: 0, latestTimestamp: 0, lastSynced: '', fetchedPages: 0, reportGapAttempts: {} },
       syncWatermarks: {}
@@ -151,12 +231,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       companyTypeName: '',
       trainingPrice: 600000,
       maxPaidTrainsPerDay: 8,
+      paidTrainAllocation: 'fifo',
       companyStars: 1,
       trainerAutoDetect: true,
       trainerAssigned: false,
       plannerPriority: {
         queuePolicy: 'rotation',
         paidFirst: true,
+        riskMode: 'fixed',
         addictionEnabled: true,
         inactivityEnabled: true,
         addictionWeight: 1,
@@ -171,6 +253,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       globalPromoDiscount: 0,
       maxTotalDiscount: 90,
       logTrigger: '!train',
+      trainingOrderDismissals: {},
+      trainingOrderInstructionOverrides: {},
       theme: BUILD_CONFIG.enabled && BUILD_CONFIG.defaultTheme ? BUILD_CONFIG.defaultTheme : 'modul',
       supportUrl: BUILD_CONFIG.enabled ? BUILD_CONFIG.faqUrl : '',
       bugReportUrl: BUILD_CONFIG.enabled ? BUILD_CONFIG.bugReportUrl : '',
@@ -233,96 +317,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       },
       wageRoleRequirements: {}
     },
-    ui: { tab: 'timeline', staffTab: 'current', directorTab: 'current', settingsSection: 'core', timelineFilter: 'all', timelineGrouped: true, analyticsYear: 'all', analyticsExpanded: {}, dailyBalanceMode: 'week', dailyBalanceStart: '', dailyBalanceIncludeWages: true, graphIndex: 0, graphScale: 'daily', graphSeries: { income: true, customers: true, wages: true, adBudget: true, profit: true }, staffEeMode: 'total', staffEeMetric: 'workingStats', staffEeRange: '30', staffEeEmployee: 'all', trainingLogStart: '', trainingLogYear: 'all', profileSort: 'name', profileSortDir: 'asc', tableSorts: {}, showApiKey: false, privacyMode: false, tourActive: false, tourStep: 0, minimized: false, mode: 'embedded', editMode: false, editPersonKey: '', editDirectorKey: '', personSaveExit: false, plannerQueueHidden: false, collapsedPanels: {}, detailOpenState: {}, panelSizes: {}, reportSections: { summary: true, ledger: true, trainingLog: true, planner: true, analytics: true, balance: true, stock: true, staff: true, pastStaff: false, directors: false, timeline: true, profile: true, details: true, settings: true }, left: '', top: '', restoreWidth: '', restoreHeight: '' }
+    ui: { tab: 'timeline', staffTab: 'current', directorTab: 'current', ledgerTab: 'orders', ledgerTrainingSession: null, plannerPositionRestores: [], editLedgerId: '', settingsSection: 'core', timelineFilter: 'all', timelineGrouped: true, timelineEnabled: true, analyticsYear: 'all', analyticsExpanded: {}, dailyBalanceMode: 'week', dailyBalanceStart: '', dailyBalanceIncludeWages: true, graphIndex: 0, graphScale: 'daily', graphSeries: { income: true, customers: true, wages: true, adBudget: true, profit: true }, staffEeMode: 'total', staffEeMetric: 'workingStats', staffEeRange: '30', staffEeEmployee: 'all', staffEeSeries: { workingStats: true, settledIn: true, book: true, merits: true, directorEducation: true, management: true, wrongGender: true, addiction: true, inactivity: true }, trainingLogStart: '', trainingLogYear: 'all', profileSort: 'name', profileSortDir: 'asc', tableSorts: {}, showApiKey: false, privacyMode: false, tourActive: false, tourStep: 0, startMinimized: false, minimized: false, mode: 'embedded', editPersonKey: '', editDirectorKey: '', personSaveExit: false, plannerQueueHidden: false, collapsedPanels: {}, detailOpenState: {}, reportSections: { summary: true, ledger: true, trainingLog: true, planner: true, analytics: true, balance: true, stock: true, staff: true, pastStaff: false, directors: false, timeline: true, profile: true, details: true, settings: true }, left: '', top: '', restoreWidth: '', restoreHeight: '' }
   };
 
-  const CSS = `
-    #pythagoras-cis{--bg:#111313;--panel:#171a1a;--panel2:#1f2422;--line:#343936;--text:#eff2ef;--muted:#a8b0aa;--accent:#46c58f;--warn:#d8a545;--bad:#d95d5d;position:fixed;z-index:999999;top:18px;right:18px;width:min(1120px,calc(100vw - 28px));max-height:calc(100vh - 28px);min-width:340px;min-height:220px;resize:both;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 54px rgba(0,0,0,.42);font:13px/1.45 Arial,Helvetica,sans-serif;overflow:hidden;letter-spacing:0;scrollbar-color:var(--accent) var(--panel);scrollbar-width:thin}
-    #pythagoras-cis.pp-theme-carbon{--bg:#0b0d0d;--panel:#151717;--panel2:#202323;--line:#3b4040;--text:#f4f6f4;--muted:#b7beb8;--accent:#d8d1bd;--warn:#e0b85e;--bad:#e26b6b}
-    #pythagoras-cis.pp-theme-neon{--bg:#07100d;--panel:#0e1915;--panel2:#14241d;--line:#285545;--text:#f2fff8;--muted:#a8c9b8;--accent:#55e69f;--warn:#f2d264;--bad:#ff6c7a}
-    #pythagoras-cis.pp-theme-ruby{--bg:#120d0f;--panel:#1a1215;--panel2:#27191e;--line:#56343e;--text:#fff5f6;--muted:#d4b7bd;--accent:#f06d87;--warn:#e8c35f;--bad:#ff5b66}
-    #pythagoras-cis.pp-theme-blue-gold{--bg:#081019;--panel:#101925;--panel2:#172538;--line:#d8a545;--text:#f0cf66;--muted:#d7c07a;--accent:#f4d35e;--warn:#f0d06f;--bad:#ef6d70}
-    #pythagoras-cis.pp-theme-contrast{--bg:#000;--panel:#080808;--panel2:#141414;--line:#f5f5f5;--text:#fff;--muted:#d9d9d9;--accent:#00ff8c;--warn:#ffe600;--bad:#ff4d4d}
-    #pythagoras-cis.pp-theme-carbon .pp-titlebar,#pythagoras-cis.pp-theme-carbon .pp-tabs,#pythagoras-cis.pp-theme-carbon .pp-input,#pythagoras-cis.pp-theme-carbon .pp-select,#pythagoras-cis.pp-theme-carbon .pp-textarea,#pythagoras-cis.pp-theme-carbon .pp-inline,#pythagoras-cis.pp-theme-carbon .pp-empty,#pythagoras-cis.pp-theme-carbon .pp-pill,#pythagoras-cis.pp-theme-carbon .pp-day,#pythagoras-cis.pp-theme-carbon .pp-stat,#pythagoras-cis.pp-theme-carbon .pp-event{background:#101212}
-    #pythagoras-cis.pp-theme-neon .pp-titlebar,#pythagoras-cis.pp-theme-neon .pp-tabs,#pythagoras-cis.pp-theme-neon .pp-input,#pythagoras-cis.pp-theme-neon .pp-select,#pythagoras-cis.pp-theme-neon .pp-textarea,#pythagoras-cis.pp-theme-neon .pp-inline,#pythagoras-cis.pp-theme-neon .pp-empty,#pythagoras-cis.pp-theme-neon .pp-pill,#pythagoras-cis.pp-theme-neon .pp-day,#pythagoras-cis.pp-theme-neon .pp-stat,#pythagoras-cis.pp-theme-neon .pp-event{background:#0a1511}
-    #pythagoras-cis.pp-theme-ruby .pp-titlebar,#pythagoras-cis.pp-theme-ruby .pp-tabs,#pythagoras-cis.pp-theme-ruby .pp-input,#pythagoras-cis.pp-theme-ruby .pp-select,#pythagoras-cis.pp-theme-ruby .pp-textarea,#pythagoras-cis.pp-theme-ruby .pp-inline,#pythagoras-cis.pp-theme-ruby .pp-empty,#pythagoras-cis.pp-theme-ruby .pp-pill,#pythagoras-cis.pp-theme-ruby .pp-day,#pythagoras-cis.pp-theme-ruby .pp-stat,#pythagoras-cis.pp-theme-ruby .pp-event{background:#160f12}
-    #pythagoras-cis.pp-theme-blue-gold .pp-titlebar,#pythagoras-cis.pp-theme-blue-gold .pp-tabs,#pythagoras-cis.pp-theme-blue-gold .pp-input,#pythagoras-cis.pp-theme-blue-gold .pp-select,#pythagoras-cis.pp-theme-blue-gold .pp-textarea,#pythagoras-cis.pp-theme-blue-gold .pp-inline,#pythagoras-cis.pp-theme-blue-gold .pp-empty,#pythagoras-cis.pp-theme-blue-gold .pp-pill,#pythagoras-cis.pp-theme-blue-gold .pp-day,#pythagoras-cis.pp-theme-blue-gold .pp-stat,#pythagoras-cis.pp-theme-blue-gold .pp-event{background:#0b1522}
-    #pythagoras-cis.pp-theme-contrast .pp-titlebar,#pythagoras-cis.pp-theme-contrast .pp-tabs,#pythagoras-cis.pp-theme-contrast .pp-input,#pythagoras-cis.pp-theme-contrast .pp-select,#pythagoras-cis.pp-theme-contrast .pp-textarea,#pythagoras-cis.pp-theme-contrast .pp-inline,#pythagoras-cis.pp-theme-contrast .pp-empty,#pythagoras-cis.pp-theme-contrast .pp-pill,#pythagoras-cis.pp-theme-contrast .pp-day,#pythagoras-cis.pp-theme-contrast .pp-stat,#pythagoras-cis.pp-theme-contrast .pp-event{background:#000}
-    #pythagoras-cis.pp-theme-custom .pp-titlebar,#pythagoras-cis.pp-theme-custom .pp-head{background:var(--panel2)}#pythagoras-cis.pp-theme-custom .pp-tabs,#pythagoras-cis.pp-theme-custom .pp-tab,#pythagoras-cis.pp-theme-custom .pp-subtab,#pythagoras-cis.pp-theme-custom .pp-btn,#pythagoras-cis.pp-theme-custom .pp-input,#pythagoras-cis.pp-theme-custom .pp-select,#pythagoras-cis.pp-theme-custom .pp-textarea,#pythagoras-cis.pp-theme-custom .pp-inline,#pythagoras-cis.pp-theme-custom .pp-empty,#pythagoras-cis.pp-theme-custom .pp-pill,#pythagoras-cis.pp-theme-custom .pp-day,#pythagoras-cis.pp-theme-custom .pp-stat,#pythagoras-cis.pp-theme-custom .pp-event,#pythagoras-cis.pp-theme-custom .pp-operation-note,#pythagoras-cis.pp-theme-custom .pp-training-queue{background:var(--panel)}
-    #pythagoras-cis::-webkit-scrollbar,#pythagoras-cis *::-webkit-scrollbar{width:10px;height:10px}#pythagoras-cis::-webkit-scrollbar-track,#pythagoras-cis *::-webkit-scrollbar-track{background:var(--panel)}#pythagoras-cis::-webkit-scrollbar-thumb,#pythagoras-cis *::-webkit-scrollbar-thumb{background:var(--accent);border:2px solid var(--panel);border-radius:8px}
-    #pythagoras-cis.pp-theme-blue-gold .pp-input,#pythagoras-cis.pp-theme-blue-gold .pp-select,#pythagoras-cis.pp-theme-blue-gold .pp-textarea,#pythagoras-cis.pp-theme-blue-gold .pp-inline,#pythagoras-cis.pp-theme-blue-gold .pp-btn{border-color:var(--accent);color:var(--accent)}
-    #pythagoras-cis.pp-cis-popup-root{position:static;width:100%;max-height:none;min-height:100vh;border:0;border-radius:0;box-shadow:none;resize:none}
-    #pythagoras-cis *{box-sizing:border-box;letter-spacing:0}
-    #pythagoras-cis,#pythagoras-cis *{font-family:Arial,Helvetica,sans-serif}
-    #pythagoras-cis h1,#pythagoras-cis h2,#pythagoras-cis h3,#pythagoras-cis h4,#pythagoras-cis h5,#pythagoras-cis h6,#pythagoras-cis p,#pythagoras-cis ul,#pythagoras-cis ol{margin:0;padding:0}
-    #pythagoras-cis button,#pythagoras-cis input,#pythagoras-cis select,#pythagoras-cis textarea{font:inherit}
-    #pythagoras-cis input[type="checkbox"]{appearance:none;-webkit-appearance:none;position:relative;display:inline-block;vertical-align:middle;flex:0 0 auto;width:48px;height:22px;margin:0 6px 0 0;border:1px solid var(--line);border-radius:999px;background:var(--panel2);cursor:pointer;transition:background .16s ease,border-color .16s ease,opacity .16s ease}
-    #pythagoras-cis input[type="checkbox"]:before{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--muted);box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .16s ease,background .16s ease}
-    #pythagoras-cis input[type="checkbox"]:after{content:'Off';position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:9px;font-weight:700;line-height:1;color:var(--muted);text-transform:uppercase;pointer-events:none}
-    #pythagoras-cis input[type="checkbox"]:checked{background:var(--accent);border-color:var(--accent)}
-    #pythagoras-cis input[type="checkbox"]:checked:before{transform:translateX(26px);background:var(--bg)}
-    #pythagoras-cis input[type="checkbox"]:checked:after{content:'On';left:7px;right:auto;color:var(--bg)}
-    #pythagoras-cis input[type="checkbox"]:disabled{opacity:.58;cursor:not-allowed}
-    #pythagoras-cis input[type="checkbox"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-    #pythagoras-cis a{color:var(--accent);text-decoration:none}#pythagoras-cis a:hover{text-decoration:underline}
-    .pp-shell{position:relative;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);max-height:calc(100vh - 30px);min-height:360px;background:var(--bg)}
-    .pp-cis-popup-root .pp-shell{max-height:none;min-height:100vh}
-    .pp-titlebar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);background:#141717;cursor:move;user-select:none;min-width:0}
-    .pp-brand{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;min-width:0}.pp-logo-mark{flex:0 0 34px;width:34px;height:34px;border:1px solid var(--line);border-radius:6px;background:#0b0f14;box-shadow:0 0 0 1px rgba(255,221,0,.08)}.pp-brand strong{font-size:16px;line-height:1.2;color:#fff;white-space:nowrap}.pp-brand span{color:var(--muted);white-space:nowrap}.pp-version-pill{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:#111313;color:var(--accent);font-size:12px;font-weight:700}.pp-title-sync{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}.pp-title-sync .pp-btn{min-height:26px;padding:3px 7px;margin:0;font-size:12px}
-    .pp-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0}.pp-tabs,.pp-subtabs{display:flex;gap:4px}.pp-tabs{padding:8px;background:#111313;border-bottom:1px solid var(--line);overflow:hidden;flex-wrap:wrap}.pp-subtabs{margin-bottom:12px;overflow-x:auto}
-    .pp-tab,.pp-subtab,.pp-btn{min-height:32px;border:1px solid var(--line);border-radius:6px;background:#191d1c;color:var(--text);padding:6px 10px;cursor:pointer;transition:background .14s ease,border-color .14s ease,transform .14s ease;white-space:nowrap}
-    .pp-tab{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:max-content}.pp-tab-icon{display:inline-flex;align-items:center;justify-content:center;min-width:1.2em;line-height:1}.pp-tab-label{display:inline-block}.pp-tabs-glyph-only .pp-tabs{flex-wrap:wrap;overflow:hidden}.pp-tabs-glyph-only .pp-tab{width:34px;min-width:34px;padding-left:6px;padding-right:6px}.pp-tabs-glyph-only .pp-tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-    .pp-tab:hover,.pp-subtab:hover,.pp-btn:hover{background:#202624;border-color:#4b534f}.pp-tab:active,.pp-subtab:active,.pp-btn:active{transform:translateY(1px)}
-    .pp-tab.is-active,.pp-subtab.is-active,.pp-btn.is-primary{border-color:rgba(70,197,143,.72);background:#173329;color:#effff8}.pp-btn.is-warn{border-color:rgba(216,165,69,.85);background:#2a220f;color:#ffe6a3}.pp-btn.is-danger{border-color:rgba(217,93,93,.75);background:#311d1d}.pp-btn.is-quiet{color:var(--muted);background:transparent}.pp-btn.is-dirty{border-color:var(--warn);box-shadow:0 0 0 1px rgba(216,165,69,.18)}.pp-btn:disabled{opacity:.48;cursor:not-allowed;transform:none}
-    #pythagoras-cis.pp-privacy .pp-privacy-input{filter:blur(5px);caret-color:transparent}#pythagoras-cis.pp-privacy .pp-privacy-value{color:transparent!important;text-shadow:0 0 0 var(--muted)!important;user-select:none}#pythagoras-cis.pp-privacy .pp-privacy-note{color:var(--warn)!important}#pythagoras-cis.pp-privacy .pp-privacy-button{border-color:var(--warn);color:var(--warn);box-shadow:0 0 0 1px rgba(216,165,69,.18)}
-    .pp-api-key-missing .pp-input,.pp-tour-target{outline:2px solid var(--warn)!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(216,165,69,.18),0 0 24px rgba(216,165,69,.32)!important}.pp-key-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pp-status-mark{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid currentColor;margin-left:4px;font-size:12px}.pp-sync-center{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,330px);gap:10px;align-items:start}.pp-sync-groups{display:grid;gap:8px;min-width:0}.pp-sync-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pp-sync-group-title{flex:0 0 100%;color:var(--muted);font-size:12px;font-weight:700}.pp-sync-center .pp-btn{margin-bottom:4px}.pp-sync-progress{background:linear-gradient(90deg,rgba(70,197,143,.34) var(--sync-progress,0%),#191d1c var(--sync-progress,0%));border-color:rgba(70,197,143,.55)}.pp-sync-progress.is-warn{background:linear-gradient(90deg,rgba(216,165,69,.36) var(--sync-progress,0%),#2a220f var(--sync-progress,0%))}.pp-sync-progress.is-danger{background:linear-gradient(90deg,rgba(217,93,93,.34) var(--sync-progress,0%),#311d1d var(--sync-progress,0%))}.pp-sync-console{min-height:132px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#101312;padding:8px;font-size:12px;color:var(--muted)}.pp-sync-console strong{display:block;color:#fff;margin-bottom:4px}.pp-sync-console p{margin:0 0 4px;overflow-wrap:anywhere}.pp-sync-console time{color:var(--accent);font-size:11px;margin-right:5px}.pp-tour-card{position:fixed;left:var(--tour-left,18px);top:var(--tour-top,76px);right:auto;bottom:auto;z-index:28;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--warn);border-radius:8px;background:#171309;color:var(--text);padding:11px 12px;box-shadow:0 14px 36px rgba(0,0,0,.42)}.pp-tour-card strong{display:block;color:#fff;margin-bottom:3px}.pp-tour-card p{margin:0;color:var(--muted)}.pp-tour-card ul{margin:8px 0 0 18px;padding:0;color:var(--muted)}.pp-tour-card li{margin:4px 0}.pp-tour-card .pp-row-actions{margin-top:8px}.pp-tour-step{color:var(--warn);font-weight:700}
-    .pp-body{overflow:auto;padding:14px;background:var(--bg)}#pythagoras-cis.pp-cis-launcher-only{display:none!important}#pythagoras-cis.pp-cis-minimized{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;resize:none!important;border:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}#pythagoras-cis.pp-cis-minimized.pp-minimized-docked{position:fixed!important}#pythagoras-cis.pp-cis-minimized.pp-footer-button-mounted{display:none!important}#ppcis-footer-wrap{transition:transform linear;display:inline-block!important;visibility:visible!important;opacity:1!important}#ppcis-footer-btn[data-ppcis-alerts]{position:relative;overflow:hidden}#ppcis-footer-btn[data-ppcis-alerts]::after{content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:inset 0 0 0 1px rgba(217,93,93,.72),inset 0 0 10px rgba(217,93,93,.9),inset 0 0 18px rgba(217,93,93,.48);animation:pp-footer-alert-glow 5s ease-in-out infinite}@keyframes pp-footer-alert-glow{0%,82%,100%{opacity:0}88%,94%{opacity:1}}#ppcis-footer-btn .pp-footer-button-icon{display:block!important;width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;pointer-events:none!important}#ppcis-footer-btn .pp-footer-button-icon *{pointer-events:none!important}.pp-cis-minimized .pp-shell{display:block;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-height:none;background:transparent}.pp-cis-minimized .pp-tabs,.pp-cis-minimized .pp-body,.pp-cis-minimized .pp-alerts{display:none}.pp-cis-minimized .pp-titlebar{display:grid;place-items:center;width:40px;height:40px;max-width:40px;gap:0;padding:0;border:1px solid var(--accent);cursor:pointer;background:var(--accent);border-radius:8px;box-shadow:0 2px 0 rgba(255,255,255,.1) inset,0 1px 5px rgba(0,0,0,.36);transition:filter .14s ease,transform .14s ease}.pp-cis-minimized .pp-titlebar:hover{filter:brightness(1.08)}.pp-cis-minimized .pp-titlebar:active{transform:translateY(1px)}.pp-cis-minimized .pp-brand{display:grid;place-items:center;width:100%;height:100%;min-width:0}.pp-cis-minimized .pp-logo-mark{flex-basis:auto;width:30px;height:30px;border:0;border-radius:0;background:transparent;box-shadow:none;filter:drop-shadow(0 0 3px rgba(0,0,0,.5))}.pp-cis-minimized .pp-brand strong,.pp-cis-minimized .pp-brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.pp-cis-minimized .pp-brand:before{display:none}.pp-cis-minimized .pp-actions{display:none}.pp-popup-badge{width:auto;max-width:300px}.pp-popup-badge .pp-shell{display:block;min-height:0;background:transparent}.pp-popup-badge .pp-titlebar{display:flex;cursor:pointer;border:0;padding:8px 10px}.pp-popup-badge .pp-actions{display:flex}.pp-popup-badge .pp-tabs,.pp-popup-badge .pp-body,.pp-popup-badge .pp-alerts{display:none}
-    .pp-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:start;min-width:0}.pp-panel{position:relative;grid-column:span 12;align-self:start;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden;min-width:0;max-width:100%}.pp-edit-mode .pp-panel{resize:both;overflow:auto;min-width:260px;min-height:120px;box-shadow:inset -1px -1px 0 rgba(70,197,143,.4)}.pp-edit-mode .pp-panel:after{content:'';position:absolute;right:5px;bottom:5px;width:13px;height:13px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);opacity:.85;pointer-events:none}.pp-panel.is-collapsed .pp-content{display:none}.pp-panel.is-half{grid-column:span 6}.pp-panel.is-third{grid-column:span 4}.pp-collapse-toggle,.pp-hint-toggle{position:absolute;top:8px;z-index:3;display:grid;place-items:center;width:26px;min-width:26px;height:26px;min-height:26px;padding:0;margin:0;border-color:var(--accent);color:var(--accent);line-height:1}.pp-collapse-toggle{right:8px}.pp-hint-toggle{right:40px}
-    .pp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 82px 14px 14px;border-bottom:1px solid var(--line);background:var(--panel2);min-width:0}.pp-head.is-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.pp-head.is-stack .pp-row-actions{justify-content:flex-start}.pp-head>*,.pp-field>*,.pp-kv span{min-width:0}.pp-head>div:first-child{flex:1 1 auto}.pp-head>.pp-row-actions{flex:0 1 auto;justify-content:flex-end;align-items:flex-start}.pp-head h2,.pp-head h3{margin:0;font-size:14px;line-height:1.25;color:#fff}.pp-head p,.pp-note{margin:4px 0 0;color:var(--muted);font-size:12px}.pp-content{padding:12px;min-width:0}
-    .pp-form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;min-width:0}.pp-field{display:grid;gap:5px;min-width:0;overflow:hidden}.pp-field.span-2{grid-column:span 2}.pp-field.span-3{grid-column:span 3}.pp-field.span-4{grid-column:span 4}.pp-field.span-6{grid-column:span 6}.pp-field label,.pp-field>span{color:var(--muted);font-size:12px}.pp-priority-grid{display:grid;grid-column:1/-1;grid-template-columns:minmax(190px,1fr) minmax(190px,1fr);gap:9px}.pp-priority-grid .pp-field{border:1px solid var(--line);border-radius:8px;background:#121615;padding:9px 10px}.pp-priority-grid .pp-input,.pp-priority-grid .pp-select{width:min(100%,240px)}.pp-title-switch{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:var(--muted);font-size:12px}.pp-discount-row{display:grid;grid-column:1/-1;grid-template-columns:repeat(5,minmax(125px,1fr));gap:9px}.pp-discount-row .pp-field{border:1px solid var(--line);border-radius:8px;background:#121615;padding:9px}.pp-notification-grid{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(260px,1fr));gap:9px}.pp-notification-rule{display:grid;grid-template-columns:minmax(120px,220px) auto;align-items:end;gap:10px;border:1px solid var(--line);border-radius:8px;background:#121615;padding:10px}.pp-notification-rule .pp-input{width:min(100%,180px)}.pp-notification-rule .pp-row-actions{flex-wrap:nowrap}.pp-notification-rule .pp-row-actions .pp-input{width:7ch;max-width:7ch}.pp-notification-switch{display:grid;gap:5px;align-self:end;color:var(--muted);font-size:12px}.pp-ledger-scroll{max-height:430px;overflow:auto}.pp-ledger-scroll .pp-table thead th{position:sticky;top:0;z-index:2}
-    .pp-form-title{grid-column:1/-1;color:#fff;font-weight:700;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.pp-form-title:first-child{border-top:0;padding-top:0;margin-top:0}
-    .pp-loyalty-list{display:flex;flex-wrap:wrap;gap:8px}.pp-loyalty-list .pp-row-actions{border:1px solid var(--line);border-radius:8px;background:#121615;padding:8px}.pp-loyalty-list .pp-select{width:auto}
-    .pp-input,.pp-select,.pp-textarea{width:calc(100% - 8px);max-width:calc(100% - 8px);min-height:34px;border:1px solid var(--line);border-radius:6px;background:#0f1111;color:var(--text);padding:7px 9px;margin-left:4px;margin-right:4px;outline:none}.pp-input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.78}.pp-textarea{min-height:78px;resize:vertical}.pp-select-fit{width:var(--select-width,auto);max-width:calc(100% - 8px)}.pp-input:focus,.pp-select:focus,.pp-textarea:focus{border-color:rgba(70,197,143,.82);box-shadow:0 0 0 2px rgba(70,197,143,.12)}.pp-input:disabled,.pp-select:disabled,.pp-textarea:disabled{opacity:.74;color:var(--muted);background:var(--panel2);cursor:not-allowed}
-    .pp-color-pair{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:6px}.pp-color-picker{width:42px;min-height:34px;border:1px solid var(--line);border-radius:6px;background:#0f1111;padding:3px;cursor:pointer}
-    .pp-wrap{overflow-x:auto}.pp-table{width:100%;border-collapse:collapse;min-width:760px}.pp-table th,.pp-table td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:left;white-space:nowrap}.pp-table th{color:var(--muted);font-size:12px;font-weight:700;background:#151817}.pp-table td{color:var(--text)}#pythagoras-cis .pp-table td{color:var(--text)}#pythagoras-cis .pp-table th{color:var(--muted)}.pp-table tbody tr:nth-child(odd) td{background:rgba(255,255,255,.045)}.pp-table tr:last-child td{border-bottom:0}
-    .pp-table tr.pp-stock-warning td{background:rgba(216,165,69,.08)}.pp-table tr.pp-detail-row td{background:rgba(255,255,255,.035);white-space:normal}.pp-analytics-detail{display:grid;gap:8px;padding:8px}.pp-analytics-detail .pp-wrap{display:inline-block;max-width:100%}.pp-analytics-detail-table{width:max-content;border-collapse:collapse;min-width:0}.pp-analytics-detail-table th,.pp-analytics-detail-table td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}.pp-analytics-detail-table th{color:var(--muted);font-size:12px}.pp-expand-btn{min-width:30px;padding:4px 8px}
-    .pp-table.is-compact{min-width:0}.pp-people-table th,.pp-people-table td,.pp-effectiveness-table th,.pp-effectiveness-table td{text-align:center}.pp-people-table .pp-pill{justify-content:center}.pp-report-actions{margin-top:10px}
-.pp-inline{width:auto;max-width:calc(100% - 8px);min-height:30px;border:1px solid var(--line);border-radius:6px;background:#0f1111;color:var(--text);padding:5px 7px;margin-left:4px;margin-right:4px}.pp-fit{width:auto;max-width:180px}.pp-tiny{width:5ch;max-width:5ch;text-align:right}.pp-capacity{width:9ch;max-width:9ch;text-align:right}.pp-stock-qty{width:8ch;max-width:8ch;text-align:right}.pp-name{width:150px}.pp-row-actions{display:flex;gap:6px;flex-wrap:wrap;min-width:0}.pp-row-actions>*{min-width:0}.pp-row-actions .pp-btn{margin-left:0;margin-right:0}.pp-btn{margin-left:4px;margin-right:4px}
-    .pp-ledger-add-form{grid-template-columns:repeat(auto-fit,minmax(84px,max-content));justify-content:start;align-items:end}.pp-ledger-add-form .pp-field{overflow:visible}.pp-ledger-add-form .pp-input,.pp-ledger-add-form .pp-select{width:var(--ledger-field-width,auto);min-width:var(--ledger-field-min,8ch);max-width:min(var(--ledger-field-max,24ch),calc(100vw - 48px))}.pp-ledger-staff-field{--ledger-field-width:26ch;--ledger-field-max:30ch}.pp-ledger-date-field{--ledger-field-width:13ch;--ledger-field-max:14ch}.pp-ledger-money-field{--ledger-field-width:15ch;--ledger-field-max:16ch}.pp-ledger-price-field{--ledger-field-width:12ch;--ledger-field-max:13ch}.pp-ledger-small-field{--ledger-field-width:7ch;--ledger-field-max:8ch}.pp-ledger-contract-field{--ledger-field-width:20ch;--ledger-field-max:22ch}.pp-ledger-check-field{min-width:15ch}.pp-checkline{display:flex;gap:10px;align-items:center;min-height:34px;white-space:nowrap}.pp-ledger-preview-field{grid-column:span 2;min-width:min(40ch,100%)}.pp-ledger-preview-field .pp-btn{width:min(32ch,100%)}.pp-ledger-row.is-done td{opacity:.58}.pp-ledger-id{font-weight:700;color:var(--accent)}.pp-order-trains{display:grid;grid-template-columns:repeat(2,max-content);gap:6px 8px;align-items:end}.pp-order-trains label,.pp-order-discounts label{display:grid;gap:3px;color:var(--muted);font-size:12px}.pp-order-discounts{display:grid;gap:4px}.pp-readonly-value{color:var(--text);white-space:nowrap}.pp-readonly-sub{display:block;color:var(--muted);font-size:12px;margin-top:3px}
-    .pp-settings-nav,.pp-action-grid,.pp-report-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pp-settings-nav{grid-column:span 12}.pp-member-card{grid-column:span 12}.pp-hidden{display:none!important}.pp-range-row{display:grid;grid-template-columns:auto minmax(140px,1fr) auto;gap:8px;align-items:center}.pp-analytics-scroll{max-height:min(64vh,620px);overflow:auto}.pp-analytics-scroll .pp-table th,.pp-analytics-scroll .pp-table td{text-align:center;padding-left:14px;padding-right:14px}.pp-past-scroll{max-height:430px;overflow:auto}.pp-stars{letter-spacing:1px;color:#5f6662}.pp-stars span{color:#FFDD00}.pp-table-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px;color:#fff;font-weight:700}.pp-sort{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;padding:0;cursor:pointer}.pp-sort.is-active{color:var(--accent)}.pp-card-count{align-self:center;color:var(--muted);font-size:12px}.pp-report-options label{display:flex;align-items:center;gap:6px;color:var(--muted)}.pp-training-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pp-training-day{display:grid;gap:7px;align-items:start;border:1px solid var(--line);border-radius:8px;background:#121615;padding:8px}.pp-training-day strong{color:#fff}.pp-pill-list{display:flex;flex-wrap:wrap;gap:6px}.pp-percent-bar{position:relative;min-height:24px;border:1px solid var(--line);border-radius:7px;background-image:linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px);background-size:10% 100%;background-color:#101312;overflow:hidden}.pp-percent-bar span{position:absolute;inset:0 auto 0 0;width:var(--percent);background:linear-gradient(90deg,var(--bad),var(--accent))}.pp-percent-bar b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:12px;text-shadow:0 1px 2px #000}.pp-stock-summary{margin-bottom:12px}.pp-stock-summary .pp-stat strong{font-size:16px}.pp-stock-na{color:var(--muted);opacity:.6}.pp-stock-restock{display:grid;gap:2px}.pp-stock-restock b{color:#fff;font-size:12px;font-weight:700}.pp-stock-restock small{color:var(--muted);font-size:11px}.pp-modal-backdrop{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58)}.pp-modal-card{width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;box-shadow:0 18px 54px rgba(0,0,0,.5)}.pp-card-form{display:grid;gap:12px}.pp-card-section{border:1px solid var(--line);border-radius:8px;background:#121615;overflow:hidden}.pp-card-section summary{list-style:none}.pp-card-section summary::-webkit-details-marker{display:none}.pp-card-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;cursor:pointer}.pp-card-section[open] .pp-card-section-head{border-bottom:1px solid rgba(255,255,255,.08)}.pp-card-section-head h4{margin:0;color:#fff;font-size:13px;line-height:1.2}.pp-card-section-body{padding:12px}.pp-card-section-body .pp-form{gap:10px}.pp-history-stack{display:grid;gap:8px}.pp-history-item{border:1px solid var(--line);border-radius:8px;background:#101312}.pp-history-item summary{list-style:none;cursor:pointer;padding:10px 12px;color:#fff;font-weight:700}.pp-history-item summary::-webkit-details-marker{display:none}.pp-history-item[open] summary{border-bottom:1px solid rgba(255,255,255,.08)}.pp-history-body{padding:10px 12px}.pp-card-header-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .pp-pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:#111313;color:var(--muted);white-space:nowrap}.pp-pill:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--pill-color,var(--muted))}.pp-date-pill:before{display:none}
-    .pp-changelog{display:grid;gap:8px}.pp-changelog details{border:1px solid var(--line);border-radius:8px;background:#121615;padding:8px}.pp-changelog summary{cursor:pointer;color:#fff;font-weight:700}.pp-changelog ul{margin:8px 0 0 18px;padding:0;color:var(--muted)}.pp-changelog li{margin:4px 0}.pp-role-history{display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;background:#121615;padding:10px}.pp-role-history>div+div{border-top:1px solid rgba(255,255,255,.08);padding-top:8px}.pp-card-userid{font:inherit;color:var(--accent);text-decoration:none}.pp-card-userid:hover{text-decoration:underline}
-    .pp-alerts{position:relative;z-index:6;display:grid;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:rgba(217,93,93,.08);box-shadow:0 8px 18px rgba(0,0,0,.18)}.pp-alerts.is-empty{padding:0;border:0;box-shadow:none;background:transparent;min-height:0}.pp-alert{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;color:var(--text);font-size:12px;text-align:left}.pp-alert strong{color:#fff}.pp-alert-main{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:0;cursor:default}.pp-alert-main[data-action]{cursor:pointer}.pp-alert-main[data-action]:hover strong{text-decoration:underline}.pp-alert-dismiss{display:grid;place-items:center;width:24px;min-width:24px;height:24px;min-height:24px;border:1px solid var(--line);border-radius:6px;background:rgba(0,0,0,.16);color:var(--muted);padding:0;margin:0;cursor:pointer;line-height:1}.pp-alert-dismiss:hover{border-color:var(--accent);color:var(--accent);background:rgba(255,255,255,.04)}.pp-alert-icon,.pp-stock-mini-alert:before{display:inline-grid;place-items:center;width:18px;height:18px;clip-path:polygon(50% 0,100% 92%,0 92%);background:#d95d5d;color:#fff;font-weight:800;font-size:12px;line-height:1}.pp-alert.is-warn .pp-alert-icon{background:var(--warn);color:#111}.pp-alert.is-info .pp-alert-icon{background:var(--accent);color:#07100d}.pp-stock-mini-alert{display:none;align-items:center;gap:5px;color:#fff;font-size:12px;line-height:1.2}.pp-stock-mini-alert:before{content:'!';flex:0 0 18px}.pp-cis-minimized .pp-brand,.pp-popup-badge .pp-brand{flex-wrap:wrap}.pp-cis-minimized .pp-brand .pp-stock-mini-alert,.pp-popup-badge .pp-brand .pp-stock-mini-alert{display:flex;flex-basis:100%;margin-top:2px;padding-top:6px;border-top:1px solid var(--line)}
-    .pp-cis-minimized .pp-brand .pp-stock-mini-alert{position:absolute;left:0;top:44px;display:flex;width:max-content;max-width:220px;height:auto;clip:auto;overflow:visible;white-space:nowrap;padding:5px 7px;margin:0;border:1px solid var(--bad);border-radius:8px;background:#1b1111;color:#fff;box-shadow:0 8px 18px rgba(0,0,0,.35)}
-    .pp-training-day{align-content:start}.pp-pill-list{align-content:flex-start;align-items:flex-start;align-self:start;justify-content:flex-start}.pp-operational{display:grid;grid-template-columns:repeat(6,minmax(105px,1fr));gap:8px;margin:0 0 12px}.pp-operation-note{border:1px solid var(--line);border-radius:8px;background:#121615;padding:9px;color:var(--muted)}.pp-operation-note strong{display:block;color:#fff;font-size:16px}.pp-training-queue{display:grid;gap:7px;margin-bottom:12px;border:1px solid var(--line);border-radius:8px;background:#121615;padding:10px;color:var(--muted)}.pp-training-queue strong{color:#fff}.pp-training-queue-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pp-training-queue-body{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.pp-training-queue-list{overflow-wrap:anywhere}.pp-queue-toggle{display:grid;place-items:center;width:28px;min-width:28px;height:26px;min-height:26px;padding:0;margin:0}.pp-eye-icon{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    .pp-disabled-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.42);backdrop-filter:blur(5px)}.pp-disabled-overlay .pp-empty{max-width:520px;border-color:rgba(217,93,93,.75);background:#1b1111;color:#fff}.pp-disabled-context .pp-body,.pp-disabled-context .pp-tabs,.pp-disabled-context .pp-alerts{filter:blur(2px);pointer-events:none;user-select:none}
-    .pp-theme-section{grid-column:1/-1;display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:8px;background:#121615;padding:10px}.pp-theme-section-head{display:grid;gap:3px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.07)}.pp-theme-section h4{margin:0;color:#fff;font-size:13px;line-height:1.25}.pp-theme-section p{margin:0;color:var(--muted);font-size:12px}.pp-theme-section-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}.pp-theme-section-grid .pp-field,.pp-theme-section-grid .pp-field.span-2{grid-column:auto}.pp-theme-editor{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:10px}.pp-theme-swatch{display:grid;gap:5px}.pp-theme-dirty{border-color:var(--warn)!important}.pp-role-table .pp-inline{max-width:220px}.pp-compact-field .pp-input,.pp-compact-field .pp-select{width:auto;min-width:12ch;max-width:min(260px,calc(100% - 8px))}.pp-api-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pp-api-key .pp-input{flex:0 1 260px;max-width:min(260px,calc(100% - 84px))}.pp-align-top{align-self:start}.pp-identity-settings{align-items:start}.pp-identity-settings>.pp-field{align-self:start}.pp-identity-settings>.pp-field:not(.span-6){border-right:1px solid var(--line);padding-right:10px}.pp-date-format-control{display:grid;gap:6px;align-items:start}.pp-date-format-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pp-date-format-row .pp-note{margin:0}
-    .pp-graph-panel{display:grid;gap:10px}.pp-graph-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}.pp-graph-stage{display:grid;grid-template-columns:repeat(var(--graph-cols,12),minmax(28px,1fr));gap:8px;align-items:end;min-height:190px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#121615}.pp-bar{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;align-items:end;min-width:0}.pp-bar b{display:block;color:var(--text);font-size:11px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp-bar span{display:block;height:max(4px,var(--bar));border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--bar-color,var(--accent)),rgba(255,255,255,.12));box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}.pp-bar small{display:block;color:var(--muted);font-size:10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp-series-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pp-series-toggle{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 7px;border:1px solid var(--line);border-radius:6px;background:#111313;color:var(--muted);white-space:nowrap}.pp-series-toggle i{width:10px;height:10px;border-radius:50%;background:var(--series-color)}.pp-line-chart{border:1px solid var(--line);border-radius:8px;background:#121615;padding:10px;overflow-x:auto}.pp-line-svg{display:block;width:100%;min-width:760px;height:auto}.pp-line-grid{stroke:rgba(255,255,255,.08);stroke-width:1}.pp-line-axis{stroke:rgba(255,255,255,.24);stroke-width:1.2}.pp-line-axis-label{fill:var(--muted);font-size:15px;font-weight:700}.pp-line-y{fill:var(--muted);font-size:15px}.pp-line-y.left{text-anchor:end}.pp-line-y.right{text-anchor:start}.pp-line-zero{stroke:rgba(255,221,0,.32);stroke-width:1;stroke-dasharray:5 5}.pp-line-path{fill:none;stroke:var(--series-color);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.pp-line-path.is-count{stroke-dasharray:8 7;opacity:.72}.pp-line-point{fill:#121615;stroke:var(--series-color);stroke-width:3}.pp-line-point.is-count{stroke-width:2.4;opacity:.86}.pp-line-label{fill:var(--text);font-size:16px;text-anchor:middle;paint-order:stroke;stroke:#121615;stroke-width:4;stroke-linejoin:round}.pp-line-label.is-count{font-size:14px;opacity:.82}.pp-line-x{fill:var(--muted);font-size:15px;text-anchor:middle}.pp-balance-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pp-balance-table th,.pp-balance-table td{text-align:center;white-space:nowrap}.pp-balance-table td:nth-child(2){text-align:left}
-    .pp-ee-history{display:grid;gap:10px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}.pp-ee-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.pp-ee-wrap{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;background:#121615}.pp-ee-grid{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}.pp-ee-grid th,.pp-ee-grid td{min-width:72px;height:48px;padding:5px 7px;border-right:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07);text-align:center;white-space:nowrap}.pp-ee-grid thead th{position:sticky;top:0;z-index:2;height:34px;background:var(--panel2);color:var(--muted);font-size:10px}.pp-ee-grid .pp-ee-name{position:sticky;left:0;z-index:1;min-width:140px;max-width:180px;background:var(--panel);color:var(--text);text-align:left;overflow:hidden;text-overflow:ellipsis}.pp-ee-grid thead .pp-ee-name{z-index:3;background:var(--panel2)}.pp-ee-cell{background:rgba(255,255,255,.025);color:var(--text)}.pp-ee-cell.is-up{background:rgba(70,197,143,.18)}.pp-ee-cell.is-down{background:rgba(217,93,93,.2)}.pp-ee-cell.is-flat{background:rgba(255,255,255,.045)}.pp-ee-cell b{display:block;font-size:12px}.pp-ee-cell small{display:block;color:var(--muted);font-size:9px}.pp-ee-cell.is-up small{color:var(--accent)}.pp-ee-cell.is-down small{color:var(--bad)}.pp-ee-legend,.pp-ee-series-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:10px}.pp-ee-legend span:before,.pp-ee-series-legend span:before{content:'';display:inline-block;width:9px;height:9px;margin-right:4px;border-radius:2px;vertical-align:-1px;background:var(--series-color,rgba(255,255,255,.06))}.pp-ee-legend .is-up:before{background:rgba(70,197,143,.5)}.pp-ee-legend .is-down:before{background:rgba(217,93,93,.55)}.pp-ee-line-chart{overflow:auto}.pp-ee-line-chart .pp-line-svg{width:auto;max-width:none}.pp-ee-series-legend{padding:1px 2px}.pp-ee-series-legend span{white-space:nowrap}
-    .pp-statline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pp-stat{min-height:58px;border:1px solid var(--line);border-radius:8px;background:#121615;padding:10px}.pp-stat small{display:block;color:var(--muted);margin-bottom:3px}.pp-stat strong{display:block;font-size:18px;color:#fff;overflow-wrap:anywhere}
-.pp-calendar{display:grid;grid-template-columns:repeat(7,minmax(140px,1fr));gap:8px;overflow-x:auto}.pp-day{display:grid;align-content:start;gap:8px;min-width:0;min-height:132px;border:1px solid var(--line);border-radius:8px;background:#121615;padding:9px}.pp-day-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}.pp-day-head h4{margin:0;font:700 12px/1.25 Arial,Helvetica,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp-day-reset{display:grid;place-items:center;width:26px;min-width:26px;height:24px;min-height:24px;padding:0;margin:0;color:var(--accent);border-color:var(--accent)}.pp-day-table{width:100%;border-collapse:collapse;table-layout:fixed}.pp-day-table td{padding:4px 3px;border-top:1px solid rgba(255,255,255,.06);vertical-align:middle;color:var(--muted)}.pp-day-table td:first-child{width:36px;text-align:right;padding-right:6px}.pp-day-table td:last-child{width:34px;text-align:right}.pp-day-row.is-active td{color:#fff;background:rgba(70,197,143,.13);box-shadow:0 1px 0 rgba(70,197,143,.42) inset,0 -1px 0 rgba(70,197,143,.42) inset}.pp-day-row.is-active td:first-child{border-radius:6px 0 0 6px}.pp-day-row.is-active td:last-child{border-radius:0 6px 6px 0}.pp-day-name{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp-day-table .pp-name{width:100%;max-width:100%;margin:0}.pp-contract-badge{display:inline-grid;place-items:center;width:24px;height:22px;border:1px solid var(--badge-color,var(--line));border-radius:6px;background:rgba(255,255,255,.04);color:var(--badge-color,var(--text));font-weight:800;font-size:11px;line-height:1}.pp-train-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}.pp-train-controls .pp-btn{min-width:34px;padding-left:9px;padding-right:9px}.pp-torn-train-glow{box-shadow:0 0 0 2px #FFDD00,0 0 20px rgba(255,221,0,.72)!important;border-radius:7px!important;position:relative!important;z-index:5!important;outline:1px solid rgba(255,221,0,.8)!important}
-    #pythagoras-cis .pp-head h2,#pythagoras-cis .pp-head h3{font:700 14px/1.25 Arial,Helvetica,sans-serif!important;margin:0!important;color:#fff!important}#pythagoras-cis .pp-day-head h4{font:700 12px/1.25 Arial,Helvetica,sans-serif!important;margin:0!important;color:#fff!important;letter-spacing:0!important;text-transform:none!important}#pythagoras-cis .pp-tab,#pythagoras-cis .pp-subtab,#pythagoras-cis .pp-btn{font:13px/1.45 Arial,Helvetica,sans-serif!important;text-transform:none!important;letter-spacing:0!important}
-    .pp-timeline-grid{align-items:stretch}.pp-timeline-panel,.pp-analytics-panel{display:flex;flex-direction:column;height:min(74vh,760px);align-self:stretch}.pp-timeline-panel.is-collapsed,.pp-analytics-panel.is-collapsed{height:auto}.pp-timeline-panel .pp-content,.pp-analytics-panel .pp-content{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}.pp-timeline{display:grid;flex:1 1 auto;gap:8px;min-height:0;overflow:auto;padding-right:4px}.pp-analytics-panel .pp-analytics-scroll{flex:1 1 auto;max-height:none;min-height:0}.pp-event{display:grid;gap:4px;padding:9px 10px;border-left:3px solid var(--event-color,var(--muted));background:#121615;border-radius:0 6px 6px 0}.pp-event time{color:var(--muted);font-size:12px}.pp-event strong{color:#fff}
-    .pp-kv{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(0,1.2fr);gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}.pp-kv>span:first-child{color:var(--muted)}
-    .pp-toast{position:fixed;right:20px;bottom:20px;max-width:min(420px,calc(100vw - 36px));border:1px solid rgba(70,197,143,.55);border-radius:8px;background:#102019;color:#effff8;padding:10px 12px;box-shadow:0 12px 28px rgba(0,0,0,.35);z-index:1000001}.pp-toast-confirm{display:grid;gap:8px;border-color:rgba(216,165,69,.75);background:#20180d}.pp-toast-confirm strong{color:#fff}.pp-toast-actions{display:flex;gap:6px;flex-wrap:wrap}.pp-empty{color:var(--muted);padding:12px;border:1px dashed var(--line);border-radius:8px;background:#111313}
-    .good{color:var(--accent)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-    .pp-effectiveness-tip{display:inline-flex;align-items:center;justify-content:center;min-width:2ch;color:inherit;cursor:help;text-decoration:underline dotted transparent;text-underline-offset:2px}.pp-effectiveness-tip.is-left{justify-content:flex-start;text-align:left;min-width:0}.pp-effectiveness-tip:hover,.pp-effectiveness-tip:focus-visible{text-decoration-color:var(--accent);outline:none}
-    .pp-hover-tooltip{position:fixed;left:0;top:0;z-index:1000001;min-width:220px;max-width:min(320px,calc(100vw - 16px));padding:10px 11px;border:1px solid var(--tip-accent,#46c58f);border-radius:8px;background:var(--tip-panel,#171a1a);color:var(--tip-text,#eff2ef);box-shadow:0 14px 30px rgba(0,0,0,.38),0 0 0 1px rgba(255,255,255,.04) inset;pointer-events:none}
-    .pp-hover-tooltip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;margin-bottom:7px;border-bottom:1px solid rgba(255,255,255,.08)}
-    .pp-hover-tooltip-head strong{color:#fff;font-size:12px;line-height:1.2}
-    .pp-hover-tooltip-total{color:var(--tip-accent,#46c58f);font-weight:700}
-    .pp-hover-tooltip-list{display:grid;gap:6px}
-    .pp-hover-tooltip-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
-    .pp-hover-tooltip-key{color:var(--tip-muted,#a8b0aa)}
-    .pp-hover-tooltip-value{font-weight:700;color:var(--tip-text,#eff2ef)}
-    .pp-hover-tooltip-value.is-good{color:var(--tip-accent,#46c58f)}
-    .pp-hover-tooltip-value.is-warn{color:var(--tip-warn,#d8a545)}
-    .pp-hover-tooltip-value.is-bad{color:var(--tip-bad,#d95d5d)}
-    .pp-hover-tooltip-empty{color:var(--tip-muted,#a8b0aa)}
-    @media (max-width:860px){#pythagoras-cis{top:8px;right:8px;left:8px!important;width:auto;max-height:calc(100vh - 16px);resize:none}.pp-titlebar{grid-template-columns:1fr;cursor:default}.pp-actions{justify-content:flex-start}.pp-panel.is-half,.pp-panel.is-third{grid-column:span 12}.pp-form{grid-template-columns:repeat(2,minmax(0,1fr))}.pp-field.span-2,.pp-field.span-3,.pp-field.span-4,.pp-field.span-6,.pp-settings-nav,.pp-action-grid,.pp-report-options{grid-column:span 2}.pp-statline,.pp-settings-nav,.pp-action-grid,.pp-report-options,.pp-operational,.pp-theme-editor{grid-template-columns:repeat(2,minmax(0,1fr))}.pp-priority-grid,.pp-notification-grid{grid-template-columns:1fr}.pp-discount-row{grid-template-columns:repeat(2,minmax(0,1fr))}.pp-timeline-panel,.pp-analytics-panel{height:min(72vh,680px)}}
-    @media (max-width:860px){.pp-sync-center{grid-template-columns:1fr}.pp-sync-console{max-height:150px}}
-    @media (max-width:560px){#pythagoras-cis{top:0;right:0;left:0!important;width:100vw;max-height:100vh;border-radius:0}.pp-body{padding:8px}.pp-head{padding:14px 76px 12px 10px}.pp-grid,.pp-form,.pp-ledger-add-form,.pp-statline,.pp-operational,.pp-settings-nav,.pp-action-grid,.pp-report-options,.pp-theme-editor,.pp-discount-row{grid-template-columns:1fr}.pp-field,.pp-field.span-2,.pp-field.span-3,.pp-field.span-4,.pp-field.span-6,.pp-ledger-preview-field{grid-column:span 1}.pp-ledger-add-form .pp-input,.pp-ledger-add-form .pp-select{width:calc(100vw - 44px);max-width:calc(100vw - 44px)}.pp-calendar{grid-template-columns:1fr;overflow-x:visible}.pp-table{min-width:680px}.pp-modal-card{width:calc(100vw - 16px);max-height:calc(100vh - 16px)}.pp-notification-rule{grid-template-columns:1fr}.pp-toast{right:10px;bottom:10px}}
-  `;
+  /* CIS styles are loaded from the versioned GitHub Pages resource. */
 
   const Utils = {
     clone(value) { return JSON.parse(JSON.stringify(value)); },
@@ -695,26 +693,209 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       setTimeout(() => URL.revokeObjectURL(url), 500);
     },
     sleep(ms) {
-      return new Promise((resolve) => setTimeout(resolve, Math.max(0, Utils.int(ms, 0))));
+      let cancel = () => {};
+      const promise = new Promise((resolve) => {
+        const delay = Math.max(0, Utils.int(ms, 0));
+        // Dedicated-worker timers avoid the minute-long chained timer budget
+        // imposed on hidden pages. Fall back when a browser blocks blob workers.
+        if (!Utils.timerWorker && !Utils.timerWorkerUnavailable) {
+          try {
+            const url = URL.createObjectURL(new Blob(['const timers = new Map(); onmessage = ({data}) => { if (data.cancel) { clearTimeout(timers.get(data.id)); timers.delete(data.id); return; } timers.set(data.id, setTimeout(() => { timers.delete(data.id); postMessage(data.id); }, data.delay)); };'], { type: 'text/javascript' }));
+            try { Utils.timerWorker = new Worker(url); } finally { URL.revokeObjectURL(url); }
+            Utils.timerPending = new Map();
+            Utils.timerSequence = 0;
+            Utils.timerWorker.onmessage = ({ data }) => {
+              const pending = Utils.timerPending.get(data);
+              if (pending) { Utils.timerPending.delete(data); pending.resolve(); }
+            };
+            Utils.timerWorker.onerror = () => {
+              Utils.timerWorkerUnavailable = true;
+              Utils.timerWorker.terminate();
+              Utils.timerWorker = null;
+              Utils.timerPending.forEach((pending) => setTimeout(pending.resolve, Math.max(0, pending.due - Date.now())));
+              Utils.timerPending.clear();
+            };
+          } catch (error) { Utils.timerWorkerUnavailable = true; }
+        }
+        if (!Utils.timerWorker) {
+          const timer = setTimeout(resolve, delay);
+          cancel = () => { clearTimeout(timer); resolve(); };
+          return;
+        }
+        const id = ++Utils.timerSequence;
+        Utils.timerPending.set(id, { resolve, due: Date.now() + delay });
+        Utils.timerWorker.postMessage({ id, delay });
+        cancel = () => {
+          Utils.timerPending.delete(id);
+          if (Utils.timerWorker) Utils.timerWorker.postMessage({ id, cancel: true });
+          resolve();
+        };
+      });
+      promise.cancel = () => cancel();
+      return promise;
+    },
+    yieldTask() {
+      // Message tasks yield to input/network work without waiting for a visible
+      // animation frame or accumulating a hidden-page timer delay per batch.
+      if (typeof MessageChannel !== 'function') return Utils.sleep(0);
+      return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          channel.port1.close();
+          channel.port2.close();
+          resolve();
+        };
+        channel.port2.postMessage(null);
+      });
+    }
+  };
+
+  const Styles = {
+    resourceName: 'pythagorasCisStyles',
+    url: 'https://modulah.github.io/assets/css/pythagoras-project-cis/pythagoras-project-cis-3.3.7.min.css',
+    sha256: '33A2CE83B6B9D0FBFD715E0DB219F6555B56F8BAB26BF929E63FF84C0E602438',
+    sri: 'sha256-M6LOg7a50Pv9cV4Nshn2VVtW+Lqya/kp5j/4TA5gJDg=',
+    cssText: '',
+    loadPromise: null,
+    async matches(css) {
+      const text = String(css || '');
+      if (!text.includes('#pythagoras-cis') || !text.includes('.pp-modal')) return false;
+      if (!globalThis.crypto || !globalThis.crypto.subtle || typeof TextEncoder !== 'function') return true;
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+      return hash === Styles.sha256;
+    },
+    inject(doc, css, source) {
+      const target = doc || document;
+      if (target.getElementById(`${APP.id}-style`)) return true;
+      const style = target.createElement('style');
+      style.id = `${APP.id}-style`;
+      style.dataset.source = source || 'external';
+      style.textContent = css;
+      (target.head || target.documentElement).appendChild(style);
+      return true;
+    },
+    link(doc) {
+      const target = doc || document;
+      const existing = target.getElementById(`${APP.id}-style-link`);
+      if (existing) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const link = target.createElement('link');
+        link.id = `${APP.id}-style-link`;
+        link.rel = 'stylesheet';
+        link.href = Styles.url;
+        link.crossOrigin = 'anonymous';
+        link.integrity = Styles.sri;
+        let settled = false;
+        const finish = (loaded) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(loaded);
+        };
+        link.addEventListener('load', () => finish(true), { once: true });
+        link.addEventListener('error', () => finish(false), { once: true });
+        const timer = setTimeout(() => finish(false), 5000);
+        (target.head || target.documentElement).appendChild(link);
+      });
+    },
+    install(doc) {
+      const target = doc || document;
+      if (target.getElementById(`${APP.id}-style`) || target.getElementById(`${APP.id}-style-link`)) return true;
+      if (Styles.cssText) return Styles.inject(target, Styles.cssText, 'shared-cache');
+      Styles.link(target).catch((error) => console.warn('[Pythagoras Project - CIS] Stylesheet link failed.', error));
+      return true;
+    },
+    async load(doc) {
+      if (Styles.loadPromise) return Styles.loadPromise;
+      Styles.loadPromise = (async () => {
+        let css = '';
+        let source = '';
+        try {
+          if (typeof GM_getResourceText === 'function') {
+            css = String(GM_getResourceText(Styles.resourceName) || '');
+            source = 'userscript-resource';
+          } else {
+            const gm = Store.gmApi();
+            if (gm && typeof gm.getResourceText === 'function') {
+              css = String(await gm.getResourceText(Styles.resourceName) || '');
+              source = 'userscript-resource';
+            }
+          }
+        } catch (error) {
+          console.warn('[Pythagoras Project - CIS] Could not read the stylesheet resource.', error);
+        }
+        if (!css) {
+          try {
+            if (typeof PDA_httpGet === 'function') {
+              const response = await PDA_httpGet(Styles.url, {});
+              if (Number(response && response.status) >= 200 && Number(response && response.status) < 300) {
+                css = String(response.responseText || '');
+                source = 'tornpda';
+              }
+            }
+          } catch (error) {
+            console.warn('[Pythagoras Project - CIS] TornPDA could not download the stylesheet.', error);
+          }
+        }
+        if (!css) {
+          try {
+            const response = await fetch(Styles.url, { cache: 'force-cache', credentials: 'omit' });
+            if (response.ok) {
+              css = await response.text();
+              source = 'fetch';
+            }
+          } catch (error) {
+            console.warn('[Pythagoras Project - CIS] Browser fetch could not download the stylesheet.', error);
+          }
+        }
+        if (css) {
+          if (!await Styles.matches(css)) throw new Error('The downloaded CIS stylesheet failed its integrity check.');
+          Styles.cssText = css;
+          Styles.inject(doc || document, css, source);
+          return source;
+        }
+        if (await Styles.link(doc || document)) return 'stylesheet-link';
+        throw new Error('The CIS stylesheet could not be loaded from the userscript resource or GitHub Pages.');
+      })();
+      return Styles.loadPromise;
     }
   };
 
   const Store = {
     localSaveSeq: 0,
+    testimonialsSaveRef: null,
+    syncCacheMemory: null,
+    syncCacheWritePromise: Promise.resolve(true),
+    serverReportSignatures: new Map(),
+    serverReportSourceSignatures: new Map(),
+    serverReportSourceIdsByDate: new Map(),
+    serverReportSignaturesReady: false,
     load() {
       const profile = Store.loadProfile();
       let state = Store.applyProfile(Store.applyAdminConfig(Store.migrate(Utils.clone(DEFAULTS))), profile);
       state = Store.applyStockLocalEdits(Store.applyUiPreferences(state, Store.loadUiPreferences()), Store.loadStockLocalEdits());
+      state.testimonials = Store.mergeTestimonials(state.testimonials, Store.loadTestimonialsLocal());
       return Store.applyNotificationDismissals(Store.applyLedgerPending(Store.applyStaffEditCache(state, Store.loadStaffLocalEdits()), Store.loadLedgerPending()), Store.loadNotificationDismissals());
     },
-    async loadAsync() {
+    async loadAsync(onProgress, options) {
+      const report = typeof onProgress === 'function' ? onProgress : () => {};
+      const applyLocalLayers = (target, values) => {
+        const local = values || {};
+        let next = Store.applyLedgerPending(Store.applyStaffEditCache(target, local.staffEditCache), local.ledgerPending);
+        Store.applyUiPreferences(next, local.uiPreferences);
+        Store.applyStockLocalEdits(next, local.stockLocalEdits);
+        next.testimonials = Store.mergeTestimonials(next.testimonials, local.localTestimonials);
+        return Store.applyNotificationDismissals(Store.applyLedgerPending(next, local.ledgerPending), local.dismissals);
+      };
+      report('saved', 'Reading saved identity and preferences', 'running', 5);
       const profile = await Store.loadProfileAsync();
       let state = Store.applyProfile(Store.applyAdminConfig(Store.migrate(Utils.clone(DEFAULTS))), profile);
-      const staffEditCache = await Store.loadStaffLocalEditsAsync();
-      const ledgerPending = await Store.loadLedgerPendingAsync();
-      const uiPreferences = await Store.loadUiPreferencesAsync();
-      const stockLocalEdits = await Store.loadStockLocalEditsAsync();
-      const legacyRaw = await Store.rawGetAsync(APP.storageKey);
+      let [staffEditCache, ledgerPending, uiPreferences, stockLocalEdits, legacyRaw, dismissals, localTestimonials, verifiedIdentity, syncCache] = await Promise.all([
+        Store.loadStaffLocalEditsAsync(), Store.loadLedgerPendingAsync(), Store.loadUiPreferencesAsync(),
+        Store.loadStockLocalEditsAsync(), Store.rawGetAsync(APP.storageKey), Store.loadNotificationDismissalsAsync(), Store.loadTestimonialsLocalAsync(),
+        Store.loadVerifiedSessionIdentityAsync(), Store.loadSyncCacheAsync()
+      ]);
       if (legacyRaw) {
         const legacy = Store.loadFromRaw(legacyRaw);
         state = Store.applyProfile(legacy, profile || Store.profileFromState(legacy));
@@ -727,14 +908,83 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           Store.rawDelete(APP.companiesKey);
         }
       }
+      report('saved', 'Saved identity and preferences loaded', 'done', 14);
       state.settings.userId = state.settings.userId || PageData.userId();
       state.settings.userName = state.settings.userName || PageData.userName();
       state.settings.companyId = state.settings.companyId || state.company.profile.id || PageData.companyId();
-      state = Store.applyLedgerPending(Store.applyStaffEditCache(state, staffEditCache), ledgerPending);
-      const cloudState = await Store.loadCloudWorkspace(state);
-      const cachedState = Store.applySyncCache(cloudState);
-      Store.applyStockLocalEdits(Store.applyUiPreferences(cachedState, uiPreferences), stockLocalEdits);
-      return Store.applyNotificationDismissals(Store.applyLedgerPending(cachedState, ledgerPending), await Store.loadNotificationDismissalsAsync());
+      const localLayers = { staffEditCache, ledgerPending, uiPreferences, stockLocalEdits, dismissals, localTestimonials };
+      state = applyLocalLayers(state, localLayers);
+      const startupCache = Store.startupSyncCacheInfo(state, verifiedIdentity, syncCache);
+      if (startupCache.canOpen) {
+        state = Store.applySyncCache(state, { deferReclassify: true }, syncCache);
+        report('cache', 'Cached company workspace opened', 'done', 18);
+        if (options && typeof options.onCachedState === 'function') {
+          await Promise.resolve(options.onCachedState(state, startupCache));
+        }
+      } else {
+        report('cache', `Cached company workspace unavailable: ${startupCache.reason || 'no saved data'}`, 'skipped', 18);
+      }
+      const apiKey = String(state.settings.apiKey || '').trim();
+      let workspaceLoaded = false;
+      if (apiKey) {
+        let contacted = false;
+        report('contact', 'Contacting Torn identity service', 'running', 22);
+        try {
+          const keyData = await ApiClient.keyInfo(apiKey);
+          contacted = true;
+          report('contact', 'Torn identity service reached', 'done', 32);
+          report('identity', 'Authenticating the current Torn account', 'running', 38);
+          const reconciled = Store.reconcileVerifiedIdentity(state, keyData);
+          if (reconciled.changed) {
+            if (reconciled.oldCompanyId) Store.saveCompanySnapshot(state);
+            Store.clearCompanyLocalCaches();
+            staffEditCache = {};
+            ledgerPending = { orders: [] };
+            stockLocalEdits = null;
+            dismissals = {};
+          }
+          state = reconciled.state;
+          report('identity', 'Current Torn account authenticated', 'done', 48);
+          if (state.settings.companyId) {
+            report('workspace', "Entering the company's saved workspace", 'running', 56);
+            try {
+              state = await Store.loadCloudWorkspace(state, { strict: true });
+              workspaceLoaded = true;
+              await Store.saveVerifiedSessionIdentity(state);
+              report('workspace', "Company's saved workspace loaded", 'done', 72);
+            } catch (error) {
+              Store.clearVerifiedSessionIdentity();
+              state.sync = state.sync || {};
+              state.sync.workspaceLoadError = error && error.message ? error.message : String(error);
+              report('workspace', 'Company workspace could not be loaded', 'error', 72);
+            }
+          } else {
+            report('workspace', 'No current company workspace was returned', 'skipped', 72);
+          }
+        } catch (error) {
+          if (!contacted) report('contact', 'Torn identity service could not be reached', 'error', 32);
+          report('identity', 'Current Torn account could not be authenticated', 'error', 48);
+          report('workspace', 'Company workspace was not opened', 'skipped', 72);
+          state.sync = state.sync || {};
+          state.sync.workspaceLoadError = `Current Torn identity could not be verified: ${error && error.message ? error.message : error}`;
+          state.settings.keyInfo = Object.assign({}, state.settings.keyInfo || {}, {
+            lastChecked: Utils.nowIso(),
+            fullAccess: false,
+            accessType: 'Check failed'
+          });
+        }
+      } else {
+        report('contact', 'No saved API key; server contact skipped', 'skipped', 32);
+        report('identity', 'Identity check waits for an API key', 'skipped', 48);
+        report('workspace', 'Company workspace waits for identity', 'skipped', 72);
+      }
+      // Startup reclassifies once, in batches, before the first interactive render.
+      // A successful cloud bootstrap is authoritative. Reapplying an older
+      // cache here can resurrect deleted orders or overwrite fresh sync data.
+      const cachedState = workspaceLoaded ? state : Store.applySyncCache(state, { deferReclassify: true }, syncCache);
+      const finalState = applyLocalLayers(cachedState, { staffEditCache, ledgerPending, uiPreferences, stockLocalEdits, dismissals, localTestimonials });
+      if (workspaceLoaded) Store.updateSyncCache(finalState, ['business', 'employees', 'stock', 'news', 'trainingLog', 'planner']);
+      return finalState;
     },
     loadProfile() {
       const raw = Store.rawGet(APP.profileKey);
@@ -764,14 +1014,30 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
         const source = parsed && parsed.ui && typeof parsed.ui === 'object' && !Array.isArray(parsed.ui) ? parsed.ui : parsed;
         if (!source || typeof source !== 'object' || Array.isArray(source)) return {};
-        return {
+        const preferences = {
           collapsedPanels: source.collapsedPanels && typeof source.collapsedPanels === 'object' && !Array.isArray(source.collapsedPanels) ? source.collapsedPanels : {},
           graphScale: source.graphScale === 'weekly' ? 'weekly' : 'daily',
           dailyBalanceMode: source.dailyBalanceMode === 'all' ? 'all' : 'week',
           staffEeMode: ['total', 'component', 'both'].includes(source.staffEeMode) ? source.staffEeMode : 'total',
           staffEeMetric: String(source.staffEeMetric || 'workingStats'),
-          staffEeRange: ['7', '14', '30', '90', 'all'].includes(String(source.staffEeRange)) ? String(source.staffEeRange) : '30'
+          staffEeRange: ['7', '14', '30', '90', 'all'].includes(String(source.staffEeRange)) ? String(source.staffEeRange) : '30',
+          staffEeSeries: Object.keys(DEFAULTS.ui.staffEeSeries).reduce((next, key) => {
+            next[key] = !source.staffEeSeries || source.staffEeSeries[key] !== false;
+            return next;
+          }, {}),
+          startMinimized: source.startMinimized === true,
+          timelineEnabled: source.timelineEnabled !== false,
+          plannerPositionRestores: Array.isArray(source.plannerPositionRestores)
+            ? source.plannerPositionRestores.filter((row) => row && typeof row === 'object' && !Array.isArray(row)).map((row) => Utils.clone(row))
+            : []
         };
+        if (source.reportSections && typeof source.reportSections === 'object' && !Array.isArray(source.reportSections)) {
+          preferences.reportSections = Object.keys(DEFAULTS.ui.reportSections).reduce((next, key) => {
+            next[key] = Object.prototype.hasOwnProperty.call(source.reportSections, key) ? source.reportSections[key] !== false : DEFAULTS.ui.reportSections[key];
+            return next;
+          }, {});
+        }
+        return preferences;
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] Could not read local UI preferences.', error);
         return {};
@@ -793,6 +1059,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (source.staffEeMode) state.ui.staffEeMode = source.staffEeMode;
       if (source.staffEeMetric) state.ui.staffEeMetric = source.staffEeMetric;
       if (source.staffEeRange) state.ui.staffEeRange = source.staffEeRange;
+      if (source.staffEeSeries) state.ui.staffEeSeries = Object.assign({}, DEFAULTS.ui.staffEeSeries, source.staffEeSeries);
+      if (Object.prototype.hasOwnProperty.call(source, 'startMinimized')) state.ui.startMinimized = source.startMinimized === true;
+      if (Object.prototype.hasOwnProperty.call(source, 'timelineEnabled')) state.ui.timelineEnabled = source.timelineEnabled !== false;
+      if (Array.isArray(source.plannerPositionRestores)) state.ui.plannerPositionRestores = source.plannerPositionRestores.map((row) => Utils.clone(row));
+      if (source.reportSections) state.ui.reportSections = Object.assign({}, DEFAULTS.ui.reportSections, source.reportSections);
       return state;
     },
     saveUiPreferences(state) {
@@ -804,7 +1075,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           dailyBalanceMode: ui.dailyBalanceMode === 'all' ? 'all' : 'week',
           staffEeMode: ['total', 'component', 'both'].includes(ui.staffEeMode) ? ui.staffEeMode : 'total',
           staffEeMetric: String(ui.staffEeMetric || 'workingStats'),
-          staffEeRange: ['7', '14', '30', '90', 'all'].includes(String(ui.staffEeRange)) ? String(ui.staffEeRange) : '30'
+          staffEeRange: ['7', '14', '30', '90', 'all'].includes(String(ui.staffEeRange)) ? String(ui.staffEeRange) : '30',
+          staffEeSeries: Object.keys(DEFAULTS.ui.staffEeSeries).reduce((next, key) => {
+            next[key] = !ui.staffEeSeries || ui.staffEeSeries[key] !== false;
+            return next;
+          }, {}),
+          startMinimized: ui.startMinimized === true,
+          timelineEnabled: ui.timelineEnabled !== false,
+          plannerPositionRestores: Array.isArray(ui.plannerPositionRestores) ? ui.plannerPositionRestores.map((row) => Utils.clone(row)) : [],
+          reportSections: Object.keys(DEFAULTS.ui.reportSections).reduce((next, key) => {
+            next[key] = ui.reportSections && Object.prototype.hasOwnProperty.call(ui.reportSections, key) ? ui.reportSections[key] !== false : DEFAULTS.ui.reportSections[key];
+            return next;
+          }, {})
         },
         updatedAt: Utils.nowIso()
       }));
@@ -817,7 +1099,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return {
           userId: String(parsed.userId || ''),
           companyId: String(parsed.companyId || ''),
-          stockSettings: Store.normaliseStockSettings(parsed.stockSettings || {})
+          stockSettings: Store.normaliseStockSettings(parsed.stockSettings || {}),
+          stockOrders: Store.normaliseStockOrders(parsed.stockOrders || [], parsed.companyId),
+          stockOrderSync: Store.normaliseStockOrderSync(parsed.stockOrderSync)
         };
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] Could not read pending stock settings.', error);
@@ -836,12 +1120,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if ((pending.userId && identity.userId && pending.userId !== identity.userId)
         || (pending.companyId && identity.companyId && pending.companyId !== identity.companyId)) return state;
       state.company.stockSettings = Store.normaliseStockSettings(Object.assign({}, state.company.stockSettings || {}, pending.stockSettings || {}));
+      if (pending.companyId === identity.companyId && pending.userId === identity.userId) {
+        state.company.stockOrders = Store.normaliseStockOrders([].concat(state.company.stockOrders || [], pending.stockOrders || []), identity.companyId);
+        state.company.stockOrderSync = Store.mergeStockOrderSync(state.company.stockOrderSync, pending.stockOrderSync);
+      }
       Store.applyStockSettings(state);
       return state;
     },
     saveStockLocalEdits(state) {
       const settings = Store.normaliseStockSettings(state && state.company && state.company.stockSettings || {});
-      if (!Object.keys(settings).length) {
+      const orders = Store.normaliseStockOrders(state && state.company && state.company.stockOrders || [], state.settings.companyId || state.company.profile.id);
+      const orderSync = Store.normaliseStockOrderSync(state.company.stockOrderSync);
+      if (!Object.keys(settings).length && !orders.length && !orderSync.lastSynced) {
         Store.rawDelete(APP.stockEditsKey);
         return;
       }
@@ -850,6 +1140,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         userId: identity.userId,
         companyId: identity.companyId,
         stockSettings: settings,
+        stockOrders: orders,
+        stockOrderSync: orderSync,
         updatedAt: Utils.nowIso()
       }));
     },
@@ -899,6 +1191,172 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     ledgerOrderKey(entry) {
       return String(entry && (entry.orderId || entry.id) || '').trim();
     },
+    ledgerSourceEventId(entry) {
+      if (!entry || typeof entry !== 'object') return '';
+      const direct = String(entry.sourceEventId || entry.source_event_id || '').trim().replace(/^log4810:/i, '');
+      if (direct && !direct.includes(':')) return direct;
+      const sourceKey = String(entry.sourceLogKey || entry.source_log_key || entry.sourceLogId || entry.source_log_id || '').trim();
+      const match = sourceKey.match(/^log4810:([^:]+)$/i);
+      return match ? match[1] : '';
+    },
+    ledgerSourceKey(entry) {
+      const eventId = Store.ledgerSourceEventId(entry);
+      if (eventId) return `log4810:${eventId}`;
+      const sourceKey = String(entry && (entry.sourceLogKey || entry.source_log_key || entry.sourceLogId || entry.source_log_id) || '').trim();
+      return /^log4810:/i.test(sourceKey) ? sourceKey : '';
+    },
+    ledgerSourceKind(entry) {
+      return String(entry && (entry.sourceKind || entry.source_kind || entry.source) || '').trim().toLowerCase();
+    },
+    normaliseTrainingOrderDismissals(value) {
+      const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      return Object.entries(source)
+        .map(([rawId, raw]) => {
+          const eventId = String(rawId || raw && (raw.sourceEventId || raw.eventId) || '').trim().replace(/^log4810:/i, '');
+          if (!eventId || eventId.includes(':')) return null;
+          const row = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+          return [eventId, {
+            sourceEventId: eventId,
+            orderId: String(row.orderId || '').trim(),
+            playerId: String(row.playerId || '').trim(),
+            playerName: String(row.playerName || '').trim().slice(0, 80),
+            deletedAt: String(row.deletedAt || '').trim() || Utils.nowIso()
+          }];
+        })
+        .filter(Boolean)
+        .sort((a, b) => Utils.dateTimestamp(b[1].deletedAt) - Utils.dateTimestamp(a[1].deletedAt))
+        .slice(0, 500)
+        .reduce((next, [eventId, row]) => {
+          next[eventId] = row;
+          return next;
+        }, {});
+    },
+    trainingOrderDismissals(state) {
+      const settings = state && state.settings || {};
+      settings.trainingOrderDismissals = Store.normaliseTrainingOrderDismissals(settings.trainingOrderDismissals);
+      return settings.trainingOrderDismissals;
+    },
+    isTrainingOrderDismissed(state, eventId) {
+      const id = String(eventId || '').trim().replace(/^log4810:/i, '');
+      return !!(id && Store.trainingOrderDismissals(state)[id]);
+    },
+    dismissTrainingOrder(state, entry) {
+      const eventId = Store.ledgerSourceEventId(entry);
+      if (!state || !eventId) return false;
+      const dismissals = Store.trainingOrderDismissals(state);
+      dismissals[eventId] = {
+        sourceEventId: eventId,
+        orderId: String(entry && entry.orderId || '').trim(),
+        playerId: String(entry && entry.playerId || '').trim(),
+        playerName: String(entry && entry.playerName || '').trim().slice(0, 80),
+        deletedAt: Utils.nowIso()
+      };
+      state.settings.trainingOrderDismissals = Store.normaliseTrainingOrderDismissals(dismissals);
+      return true;
+    },
+    trainingOrderInstructionOverrideKeys(entry, eventId) {
+      const keys = [];
+      const sourceEventId = String(eventId || Store.ledgerSourceEventId(entry) || '').trim().replace(/^log4810:/i, '');
+      const orderId = String(entry && (entry.orderId || entry.id) || '').trim();
+      if (sourceEventId) keys.push(`event:${sourceEventId}`);
+      if (orderId) keys.push(`order:${orderId}`);
+      return Array.from(new Set(keys));
+    },
+    trainingOrderInstructionOverrides(state) {
+      if (!state || !state.settings) return {};
+      const source = state.settings.trainingOrderInstructionOverrides;
+      state.settings.trainingOrderInstructionOverrides = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+      return state.settings.trainingOrderInstructionOverrides;
+    },
+    trainingOrderInstructionOverride(state, entry, eventId) {
+      const overrides = Store.trainingOrderInstructionOverrides(state);
+      return Store.trainingOrderInstructionOverrideKeys(entry, eventId)
+        .map((key) => overrides[key])
+        .find((value) => value && typeof value === 'object' && !Array.isArray(value)) || null;
+    },
+    saveTrainingOrderInstructionOverride(state, entry) {
+      const key = Store.trainingOrderInstructionOverrideKeys(entry)[0];
+      if (!key) return false;
+      Store.trainingOrderInstructionOverrides(state)[key] = {
+        primaryStat: String(entry.primaryStat || '').trim().toLowerCase(),
+        secondaryStat: String(entry.secondaryStat || '').trim().toLowerCase(),
+        comment: String(entry.comment || '').trim().slice(0, 500),
+        requestedPosition: String(entry.requestedPosition || '').trim().slice(0, 120),
+        updatedAt: String(entry.updatedAt || Utils.nowIso())
+      };
+      return true;
+    },
+    removeTrainingOrderInstructionOverride(state, entry) {
+      const overrides = Store.trainingOrderInstructionOverrides(state);
+      let removed = false;
+      Store.trainingOrderInstructionOverrideKeys(entry).forEach((key) => {
+        if (!Object.prototype.hasOwnProperty.call(overrides, key)) return;
+        delete overrides[key];
+        removed = true;
+      });
+      return removed;
+    },
+    ledgerIsManual(entry) {
+      return ['manual', 'manual_add', 'manual-entry'].includes(Store.ledgerSourceKind(entry));
+    },
+    ledgerOrderSequence(entry) {
+      const match = String(entry && entry.orderId || '').match(/-TR-(\d+)$/i);
+      return match ? Utils.int(match[1], Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+    },
+    compareLedgerCanonical(first, second) {
+      const orderDelta = Store.ledgerOrderSequence(first) - Store.ledgerOrderSequence(second);
+      if (orderDelta) return orderDelta;
+      const dateDelta = Utils.dateTimestamp(first && (first.createdAt || first.entryDate)) - Utils.dateTimestamp(second && (second.createdAt || second.entryDate));
+      if (dateDelta) return dateDelta;
+      return String(first && (first.orderId || first.id) || '').localeCompare(String(second && (second.orderId || second.id) || ''));
+    },
+    mergeLedgerEventPair(first, second, eventId) {
+      const primary = Store.compareLedgerCanonical(first, second) <= 0 ? first : second;
+      const duplicate = primary === first ? second : first;
+      const merged = Object.assign({}, duplicate || {}, primary || {});
+      const stableEventId = String(eventId || Store.ledgerSourceEventId(primary) || Store.ledgerSourceEventId(duplicate) || '').trim();
+      if (stableEventId) {
+        merged.sourceEventId = stableEventId;
+        merged.sourceLogKey = `log4810:${stableEventId}`;
+        merged.sourceLogId = merged.sourceLogKey;
+      }
+      merged.usedTrains = Math.max(Utils.int(first && first.usedTrains, 0), Utils.int(second && second.usedTrains, 0));
+      merged.paid = !!(first && first.paid) || !!(second && second.paid);
+      merged.done = !!(first && first.done) || !!(second && second.done);
+      const newestUpdate = [first && first.updatedAt, second && second.updatedAt]
+        .filter(Boolean)
+        .sort((a, b) => Utils.dateTimestamp(b) - Utils.dateTimestamp(a))[0];
+      if (newestUpdate) merged.updatedAt = newestUpdate;
+      return merged;
+    },
+    dedupeLedgerEventRows(rows) {
+      const output = [];
+      const eventIndexes = new Map();
+      let removed = 0;
+      (Array.isArray(rows) ? rows : []).forEach((entry) => {
+        if (!entry || typeof entry !== 'object') return;
+        const row = Object.assign({}, entry);
+        const eventId = Store.ledgerSourceEventId(row);
+        if (!eventId) {
+          output.push(row);
+          return;
+        }
+        row.sourceEventId = eventId;
+        row.sourceLogKey = `log4810:${eventId}`;
+        row.sourceLogId = row.sourceLogKey;
+        row.sourceKind = 'log_import';
+        row.source = 'log_import';
+        if (!eventIndexes.has(eventId)) {
+          eventIndexes.set(eventId, output.length);
+          output.push(row);
+          return;
+        }
+        const index = eventIndexes.get(eventId);
+        output[index] = Store.mergeLedgerEventPair(output[index], row, eventId);
+        removed += 1;
+      });
+      return { rows: output, removed };
+    },
     mergeLedgerRows(base, extra) {
       const byKey = new Map();
       const noKey = [];
@@ -914,7 +1372,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       };
       (base || []).forEach(add);
       (extra || []).forEach(add);
-      return Array.from(byKey.values()).concat(noKey).sort((a, b) => {
+      return Store.dedupeLedgerEventRows(Array.from(byKey.values()).concat(noKey)).rows.sort((a, b) => {
         const first = Utils.dateTimestamp(a.entryDate || a.createdAt || a.updatedAt);
         const second = Utils.dateTimestamp(b.entryDate || b.createdAt || b.updatedAt);
         return first - second || String(a.orderId || a.id || '').localeCompare(String(b.orderId || b.id || ''));
@@ -965,15 +1423,24 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const known = budget > 0 || knownFlag === true;
         if (budget === 0 && !known) return;
         const observedAt = String(raw.observedAt || raw.observed_at || raw.syncedAt || raw.synced_at || raw.at || raw.created_at || rawMeta.observedAt || rawMeta.observed_at || '').trim() || Utils.nowIso();
-        const date = Utils.dateInput(raw.date || raw.observedDate || raw.observed_date || rawMeta.date || observedAt);
+        const source = String(raw.source || rawMeta.source || 'business-sync').trim() || 'business-sync';
+        const exact = raw.exact === true || rawMeta.exact === true || source.includes('torn-user-log-6283');
+        const storedDate = Utils.dateInput(raw.date || raw.observedDate || raw.observed_date || rawMeta.date || observedAt);
+        // Live profile observations made after the 18:10 TCT close belong to
+        // the following closing date. Recompute old snapshot rows as well so
+        // an already-saved post-close detection does not remain on yesterday.
+        const observedTimestamp = Utils.dateTimestamp(observedAt);
+        const date = !exact && ['business-sync', 'company-detail-sync'].includes(source) && observedTimestamp
+          ? Utils.tctCompanyDayKey(observedTimestamp * 1000)
+          : storedDate;
         if (!date) return;
         const row = {
           date,
           observedAt,
           advertisingBudget: Math.round(budget),
           advertisingBudgetKnown: known,
-          source: String(raw.source || rawMeta.source || 'business-sync').trim() || 'business-sync',
-          exact: raw.exact === true || rawMeta.exact === true || String(raw.source || rawMeta.source || '').includes('torn-user-log-6283'),
+          source,
+          exact,
           sourceLogId: String(raw.sourceLogId || raw.source_log_id || rawMeta.sourceLogId || rawMeta.source_log_id || '').trim(),
           oldBudget: Utils.num(raw.oldBudget ?? raw.old_budget ?? rawMeta.oldBudget ?? rawMeta.old_budget, null),
           logTimestamp: Utils.int(raw.logTimestamp || raw.log_timestamp || rawMeta.logTimestamp || rawMeta.log_timestamp, 0)
@@ -1049,6 +1516,131 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     mergeAdBudgetChangeEvents(base, extra, companyId) {
       return Store.normaliseAdBudgetChangeEvents([].concat(Array.isArray(base) ? base : [], Array.isArray(extra) ? extra : []), companyId);
     },
+    normaliseStockOrders(rows, companyId) {
+      const expectedCompanyId = String(companyId || '').trim();
+      const byId = new Map();
+      (Array.isArray(rows) ? rows : []).forEach((raw) => {
+        if (!raw || typeof raw !== 'object') return;
+        const data = raw.data && typeof raw.data === 'object' ? raw.data : raw;
+        const logId = Utils.int(raw.details && raw.details.id || raw.logId || raw.log, 0);
+        const id = String(raw.id || '').trim();
+        const eventCompanyId = String(data.company || raw.companyId || '').trim();
+        const timestamp = Utils.int(raw.timestamp, 0);
+        const cost = typeof data.cost === 'number' ? data.cost : (/^\d+$/.test(String(data.cost)) ? Number(data.cost) : null);
+        // Never infer a paid purchase from an on-order snapshot or a suggested order.
+        if (logId !== 6282 || !id || !eventCompanyId || (expectedCompanyId && eventCompanyId !== expectedCompanyId)) return;
+        if (timestamp <= 0 || cost === null || cost < 0 || !Number.isSafeInteger(cost)) return;
+        byId.set(id, { id, logId: 6282, companyId: eventCompanyId, timestamp, cost, source: 'torn-user-log-6282' });
+      });
+      return Array.from(byId.values()).sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id));
+    },
+    normaliseStockOrderSync(value) {
+      const source = value && typeof value === 'object' ? value : {};
+      const coverage = (Array.isArray(source.coverage) ? source.coverage : [])
+        .map((row) => ({ from: Utils.int(row && row.from, -1), to: Utils.int(row && row.to, -1) }))
+        .filter((row) => row.from >= 0 && row.to >= row.from)
+        .sort((a, b) => a.from - b.from);
+      const merged = [];
+      coverage.forEach((row) => {
+        const last = merged[merged.length - 1];
+        if (last && row.from <= last.to + 1) last.to = Math.max(last.to, row.to);
+        else merged.push(row);
+      });
+      let nextUrl = ApiClient.safeNextLink({ _metadata: { links: { next: source.nextUrl || '' } } });
+      if (nextUrl) {
+        const url = new URL(nextUrl);
+        if (url.pathname !== '/v2/user/log' || url.searchParams.get('log') !== '6282' || url.searchParams.has('target')) nextUrl = '';
+      }
+      return { lastSynced: String(source.lastSynced || ''), nextUrl, nextTo: Math.max(0, Utils.int(source.nextTo, 0)), coverage: merged };
+    },
+    mergeStockOrderSync(base, extra) {
+      const first = Store.normaliseStockOrderSync(base);
+      const second = Store.normaliseStockOrderSync(extra);
+      const newest = Utils.dateTimestamp(second.lastSynced) > Utils.dateTimestamp(first.lastSynced) ? second : first;
+      return Store.normaliseStockOrderSync(Object.assign({}, newest, { coverage: first.coverage.concat(second.coverage) }));
+    },
+    normaliseTestimonialPosts(rows) {
+      const source = Array.isArray(rows)
+        ? rows
+        : rows && typeof rows === 'object'
+          ? Object.entries(rows).map(([id, row]) => Object.assign({}, row, { id: row && row.id || id }))
+          : [];
+      const byId = new Map();
+      source.forEach((raw) => {
+        if (!raw || typeof raw !== 'object') return;
+        const author = raw.author && typeof raw.author === 'object' ? raw.author : {};
+        const id = String(raw.id || '').trim();
+        const threadId = String(raw.thread_id || raw.threadId || APP.testimonialThreadId).trim();
+        const authorId = String(author.id || raw.author_id || raw.authorId || '').trim();
+        const authorName = String(author.username || raw.author_name || raw.authorName || authorId).replace(/\s+/g, ' ').trim();
+        const createdTime = Utils.int(raw.created_time || raw.createdTime || raw.timestamp, 0);
+        const content = String(raw.content || raw.text || '').replace(/\s+/g, ' ').trim().slice(0, 5000);
+        if (!id || threadId !== APP.testimonialThreadId || !authorId || authorId === APP.ownerUserId || !createdTime || !content) return;
+        byId.set(id, {
+          id,
+          threadId: APP.testimonialThreadId,
+          authorId,
+          authorName: authorName || authorId,
+          createdTime,
+          content,
+          likes: Math.max(0, Utils.int(raw.likes, 0)),
+          dislikes: Math.max(0, Utils.int(raw.dislikes, 0)),
+          source: 'torn-forum-api'
+        });
+      });
+      return Array.from(byId.values()).sort((a, b) => b.createdTime - a.createdTime || String(b.id).localeCompare(String(a.id)));
+    },
+    mergeTestimonialPosts(base, extra) {
+      return Store.normaliseTestimonialPosts([].concat(base || [], extra || []));
+    },
+    normaliseTestimonials(value) {
+      const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      let nextUrl = ApiClient.safeNextLink({ _metadata: { links: { next: source.nextUrl || '' } } });
+      if (nextUrl) {
+        const url = new URL(nextUrl);
+        if (url.pathname !== `/v2/forum/${APP.testimonialThreadId}/posts`) nextUrl = '';
+      }
+      return {
+        threadId: APP.testimonialThreadId,
+        posts: Store.normaliseTestimonialPosts(source.posts || []),
+        lastSynced: String(source.lastSynced || ''),
+        nextUrl
+      };
+    },
+    mergeTestimonials(base, extra) {
+      const first = Store.normaliseTestimonials(base);
+      const second = Store.normaliseTestimonials(extra);
+      const newest = Utils.dateTimestamp(second.lastSynced) > Utils.dateTimestamp(first.lastSynced) ? second : first;
+      return Store.normaliseTestimonials(Object.assign({}, newest, {
+        posts: Store.mergeTestimonialPosts(first.posts, second.posts)
+      }));
+    },
+    parseTestimonialsLocal(raw) {
+      if (!raw) return Store.normaliseTestimonials(null);
+      try {
+        return Store.normaliseTestimonials(typeof raw === 'string' ? JSON.parse(raw) : raw);
+      } catch (error) {
+        console.warn('[Pythagoras Project - CIS] Could not read saved testimonials.', error);
+        return Store.normaliseTestimonials(null);
+      }
+    },
+    loadTestimonialsLocal() {
+      return Store.parseTestimonialsLocal(Store.rawGet(APP.testimonialsKey));
+    },
+    async loadTestimonialsLocalAsync() {
+      return Store.parseTestimonialsLocal(await Store.rawGetAsync(APP.testimonialsKey));
+    },
+    saveTestimonialsLocal(value) {
+      if (value && value === Store.testimonialsSaveRef) return;
+      const testimonials = Store.normaliseTestimonials(value);
+      if (!testimonials.posts.length && !testimonials.lastSynced) {
+        Store.rawDelete(APP.testimonialsKey);
+        Store.testimonialsSaveRef = value || null;
+        return;
+      }
+      Store.rawSet(APP.testimonialsKey, JSON.stringify(testimonials));
+      Store.testimonialsSaveRef = value || null;
+    },
     adBudgetHistoryFromChangeEvents(events, companyStart) {
       const rows = Store.normaliseAdBudgetChangeEvents(events);
       if (!rows.length) return [];
@@ -1119,7 +1711,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           ?? rawMeta.advertisement_budget,
           null
         );
-        if (wages === null && adBudget === null) return;
+        const wagesInvalidated = !!(raw.wagesInvalidated ?? raw.wages_invalidated ?? rawMeta.wagesInvalidated ?? rawMeta.wages_invalidated);
+        if (wages === null && adBudget === null && !wagesInvalidated) return;
         const wagesKnownFlag =
           raw.wagesKnown
           ?? raw.wages_known
@@ -1140,9 +1733,13 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           ?? rawMeta.advertisement_budget_known;
         const row = {
           date,
-          observedAt: String(raw.observedAt || raw.observed_at || raw.updatedAt || raw.updated_at || raw.created_at || rawMeta.observedAt || rawMeta.observed_at || '').trim() || Utils.nowIso(),
+          observedAt: String(raw.observedAt || raw.observed_at || raw.operating_observed_at || raw.updatedAt || raw.updated_at || raw.created_at || rawMeta.observedAt || rawMeta.observed_at || '').trim() || Utils.nowIso(),
           wages: Math.max(0, Math.round(wages === null ? 0 : wages)),
-          wagesKnown: wages !== null && wagesKnownFlag !== false,
+          // Older releases backfilled these totals from the current roster. They
+          // cannot establish historical pay, even when labelled wagesKnown.
+          wagesKnown: wages !== null && wagesKnownFlag !== false && !wagesInvalidated && Utils.int(raw.wageEvidenceVersion ?? raw.wage_evidence_version ?? rawMeta.wageEvidenceVersion, 0) === 3,
+          wagesInvalidated,
+          wageEvidenceVersion: Utils.int(raw.wageEvidenceVersion ?? raw.wage_evidence_version ?? rawMeta.wageEvidenceVersion, 0) === 3 ? 3 : 0,
           adBudget: Math.max(0, Math.round(adBudget === null ? 0 : adBudget)),
           adBudgetKnown: adBudget !== null && adBudgetKnownFlag !== false,
           source: String(raw.source || rawMeta.source || 'daily-operating-snapshot').trim() || 'daily-operating-snapshot'
@@ -1153,9 +1750,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           return;
         }
         if (Utils.dateTimestamp(row.observedAt) < Utils.dateTimestamp(existing.observedAt)) return;
-        if (!row.wagesKnown && existing.wagesKnown) {
+        if (!row.wagesKnown && existing.wagesKnown && !row.wagesInvalidated) {
           row.wages = existing.wages;
           row.wagesKnown = true;
+          row.wageEvidenceVersion = existing.wageEvidenceVersion;
         }
         if (!row.adBudgetKnown && existing.adBudgetKnown) {
           row.adBudget = existing.adBudget;
@@ -1174,13 +1772,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       (Array.isArray(rows) ? rows : []).forEach((raw) => {
         if (!raw || typeof raw !== 'object') return;
         const userId = String(raw.userId || raw.user_id || raw.id || raw.playerId || '').trim();
-        const date = Utils.dateInput(raw.date || raw.historyDate || raw.history_date || raw.snapshotDate || raw.snapshot_date);
+        const storedDate = Utils.dateInput(raw.date || raw.historyDate || raw.history_date || raw.snapshotDate || raw.snapshot_date);
+        const rawObservedAt = String(raw.observedAt || raw.observed_at || raw.syncedAt || raw.synced_at || raw.updatedAt || raw.updated_at || '').trim();
+        // Employee snapshots belong to the company day that most recently
+        // opened at 18:10 TCT, even when a stale stored date says otherwise.
+        const date = Utils.dateTimestamp(rawObservedAt) ? Utils.tctWorkingDayKey(rawObservedAt) : storedDate;
         if (!/^\d+$/.test(userId) || !date) return;
         const row = {
           date,
           userId,
           username: String(raw.username || raw.name || raw.playerName || userId).trim() || userId,
-          observedAt: String(raw.observedAt || raw.observed_at || raw.syncedAt || raw.synced_at || raw.updatedAt || raw.updated_at || '').trim() || `${date}T18:10:00.000Z`,
+          position: String(raw.position || raw.currentRole || raw.current_role || raw.role || '').trim(),
+          observedAt: rawObservedAt || `${date}T18:10:00.000Z`,
           efficiency: numberFrom(raw, 'efficiency', 'employee_efficiency'),
           workingStats: numberFrom(raw, 'workingStats', 'working_stats'),
           settledIn: numberFrom(raw, 'settledIn', 'settled_in'),
@@ -1258,16 +1861,17 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return state;
     },
     parseLedgerPending(raw) {
-      if (!raw) return { orders: [], updatedAt: '' };
+      if (!raw) return { orders: [], updatedAt: '', replace: false };
       try {
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
         return {
           orders: Array.isArray(parsed && parsed.orders) ? parsed.orders : [],
-          updatedAt: String(parsed && parsed.updatedAt || '')
+          updatedAt: String(parsed && parsed.updatedAt || ''),
+          replace: parsed && parsed.replace === true
         };
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] Could not read pending ledger orders.', error);
-        return { orders: [], updatedAt: '' };
+        return { orders: [], updatedAt: '', replace: false };
       }
     },
     loadLedgerPending() {
@@ -1278,11 +1882,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     saveLedgerPendingOrders(orders) {
       const rows = Array.isArray(orders) ? orders : [];
-      if (!rows.length) {
-        Store.rawDelete(APP.ledgerPendingKey);
-        return;
-      }
-      Store.rawSet(APP.ledgerPendingKey, JSON.stringify({ orders: rows, updatedAt: Utils.nowIso() }));
+      // Pending ledger state is a complete replacement, including an empty
+      // ledger after the last order is deleted. A merge cannot express deletes.
+      Store.rawSet(APP.ledgerPendingKey, JSON.stringify({ orders: rows, replace: true, updatedAt: Utils.nowIso() }));
     },
     clearLedgerPending() {
       Store.rawDelete(APP.ledgerPendingKey);
@@ -1326,8 +1928,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     applyLedgerPending(state, pending) {
       const rows = pending && Array.isArray(pending.orders) ? pending.orders : [];
-      if (!rows.length) return state;
-      state.ledger = Store.mergeLedgerRows(state.ledger || [], rows);
+      if (pending && pending.replace === true) {
+        state.ledger = Store.dedupeLedgerEventRows(rows).rows;
+        return state;
+      }
+      if (rows.length) state.ledger = Store.mergeLedgerRows(state.ledger || [], rows);
       return state;
     },
     profileFromState(state) {
@@ -1381,6 +1986,115 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Store.applyLocalSettings(next, data.localSettings);
       return next;
     },
+    keyInfoFromResponse(data) {
+      const info = data && data.info || {};
+      const access = info.access || {};
+      const user = info.user || {};
+      const accessLevel = Utils.int(access.level, 0);
+      const accessType = String(access.type || '').trim();
+      const userId = String(user.id || '').trim();
+      const companyId = String(user.company_id || user.companyId || '').trim();
+      return {
+        userId,
+        userName: cleanDetectedUserName(user.name || user.username || user.playername || user.playerName, userId),
+        companyId,
+        keyInfo: {
+          lastChecked: Utils.nowIso(),
+          accessLevel,
+          accessType,
+          fullAccess: accessLevel >= 4 || /full\s*access/i.test(accessType),
+          companyAccess: Boolean(access.company),
+          factionAccess: Boolean(access.faction),
+          logCustomPermissions: Boolean(access.log && access.log.custom_permissions),
+          userId,
+          companyId
+        }
+      };
+    },
+    portableSettingsFromState(state) {
+      const source = state && state.settings || {};
+      const keys = [
+        'rememberApiKey', 'apiBaseUrl', 'supportUrl', 'bugReportUrl', 'contactUrl',
+        'dateFormat', 'customDateFormat', 'theme', 'customTheme', 'savedThemes',
+        'colors', 'logTrigger', 'notifications'
+      ];
+      return keys.reduce((next, key) => {
+        if (Object.prototype.hasOwnProperty.call(source, key)) next[key] = Utils.clone(source[key]);
+        return next;
+      }, {});
+    },
+    freshWorkspaceForIdentity(state, identity, transition) {
+      const source = state || {};
+      const details = identity || {};
+      let next = Store.applyAdminConfig(Store.migrate(Utils.clone(DEFAULTS)));
+      next.settings = Store.merge(next.settings || {}, Store.portableSettingsFromState(source));
+      next.settings.rememberApiKey = source.settings && source.settings.rememberApiKey !== false;
+      next.settings.apiKey = next.settings.rememberApiKey ? String(source.settings && source.settings.apiKey || '').trim() : '';
+      next.settings.userId = String(details.userId || '').trim();
+      next.settings.userName = String(details.userName || source.settings && source.settings.userName || '').trim();
+      next.settings.companyId = String(details.companyId || '').trim();
+      next.settings.keyInfo = Store.merge(Utils.clone(DEFAULTS.settings.keyInfo), details.keyInfo || {});
+      next.company.profile.id = next.settings.companyId;
+      next.company.detailed.id = next.settings.companyId;
+      next = Store.applyUiPreferences(next, Store.parseUiPreferences({ ui: source.ui || {} }));
+      next.ui.tab = 'data';
+      next.testimonials = Store.mergeTestimonials(next.testimonials, source.testimonials || {});
+      next.sync.companyTransition = transition || null;
+      next.sync.workspaceLoadError = '';
+      return next;
+    },
+    reconcileVerifiedIdentity(state, data) {
+      const source = state || Store.applyAdminConfig(Store.migrate(Utils.clone(DEFAULTS)));
+      const identity = Store.keyInfoFromResponse(data);
+      if (!identity.userId) throw new Error('Torn API key did not return a user ID.');
+      const oldUserId = String(source.settings && source.settings.userId || '').trim();
+      const oldCompanyId = String(source.settings && source.settings.companyId || source.company && source.company.profile && source.company.profile.id || '').trim();
+      const userChanged = !!(oldUserId && oldUserId !== identity.userId);
+      const companyChanged = oldCompanyId !== identity.companyId;
+      if (!userChanged && !companyChanged) {
+        source.settings.userId = identity.userId;
+        source.settings.userName = identity.userName || source.settings.userName || '';
+        source.settings.companyId = identity.companyId;
+        source.settings.keyInfo = identity.keyInfo;
+        if (source.company && source.company.profile && !source.company.profile.id) source.company.profile.id = identity.companyId;
+        if (source.company && source.company.detailed && !source.company.detailed.id) source.company.detailed.id = identity.companyId;
+        source.sync = source.sync || {};
+        source.sync.companyTransition = null;
+        source.sync.workspaceLoadError = '';
+        return { state: source, identity, changed: false, oldUserId, oldCompanyId };
+      }
+      const oldLabel = oldCompanyId ? Store.companyLabel(source) : '';
+      const newLabel = identity.companyId ? `Company #${identity.companyId}` : 'no company';
+      const message = userChanged
+        ? `Torn account changed. Opened a clean workspace for ${identity.userName || `User #${identity.userId}`}${identity.companyId ? ` in ${newLabel}` : ''}.`
+        : oldCompanyId
+          ? `Company changed from ${oldLabel} to ${newLabel}. The old cloud workspace was preserved and a clean workspace was opened.`
+          : `Current company detected as ${newLabel}. A clean workspace was opened.`;
+      const transition = {
+        at: Utils.nowIso(),
+        oldUserId,
+        newUserId: identity.userId,
+        oldCompanyId,
+        newCompanyId: identity.companyId,
+        message
+      };
+      return {
+        state: Store.freshWorkspaceForIdentity(source, identity, transition),
+        identity,
+        changed: true,
+        oldUserId,
+        oldCompanyId,
+        transition
+      };
+    },
+    clearCompanyLocalCaches() {
+      Store.clearVerifiedSessionIdentity();
+      Store.syncCacheMemory = null;
+      Store.serverReportSignatures = new Map();
+      Store.serverReportSignaturesReady = false;
+      Store.syncCacheWritePromise = Store.queueSyncCacheWrite(() => Store.deleteSyncCacheStorage());
+      [APP.staffEditsKey, APP.ledgerPendingKey, APP.notificationDismissalsKey, APP.stockEditsKey].forEach((key) => Store.rawDelete(key));
+    },
     saveProfile(state) {
       const profile = Store.profileFromState(state);
       try {
@@ -1430,7 +2144,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     cloudState(state) {
       const copy = Store.sanitizedState(state);
+      if (copy.company) delete copy.company.syncTransfer;
       copy.settings.apiKey = '';
+      if (copy.ui) {
+        delete copy.ui.ledgerTrainingSession;
+        delete copy.ui.plannerPositionRestores;
+        delete copy.ui.editLedgerId;
+      }
+      // Key verification belongs to this browser session. Never let an older
+      // cloud snapshot replace a fresh identity check on another device.
+      delete copy.settings.keyInfo;
       return copy;
     },
     syncCacheTtlMs() {
@@ -1446,6 +2169,230 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const identity = Store.syncCacheIdentity(state);
       return !!(cache && cache.userId === identity.userId && cache.companyId === identity.companyId);
     },
+    verifiedSessionIdentityTtlMs() {
+      return 30 * 60 * 1000;
+    },
+    verifiedSessionStorage() {
+      try {
+        const page = PageData.win();
+        if (page && page.sessionStorage) return page.sessionStorage;
+      } catch (error) {}
+      try { return window.sessionStorage || null; } catch (error) { return null; }
+    },
+    loadVerifiedSessionIdentity() {
+      try {
+        const storage = Store.verifiedSessionStorage();
+        const raw = storage && storage.getItem(APP.sessionIdentityKey);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+      } catch (error) {
+        return null;
+      }
+    },
+    parseVerifiedSessionIdentity(raw) {
+      try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+      } catch (error) {
+        return null;
+      }
+    },
+    async loadVerifiedSessionIdentityAsync() {
+      const sessionIdentity = Store.loadVerifiedSessionIdentity();
+      const persistedIdentity = Store.parseVerifiedSessionIdentity(await Store.rawGetAsync(APP.sessionIdentityKey));
+      const sessionAt = Utils.dateTimestamp(sessionIdentity && sessionIdentity.verifiedAt);
+      const persistedAt = Utils.dateTimestamp(persistedIdentity && persistedIdentity.verifiedAt);
+      return persistedAt > sessionAt ? persistedIdentity : sessionIdentity;
+    },
+    async saveVerifiedSessionIdentity(state) {
+      const identity = Store.syncCacheIdentity(state);
+      if (!identity.userId || !identity.companyId) return;
+      const payload = JSON.stringify({
+        userId: identity.userId,
+        companyId: identity.companyId,
+        verifiedAt: Utils.nowIso()
+      });
+      try {
+        const storage = Store.verifiedSessionStorage();
+        if (storage) storage.setItem(APP.sessionIdentityKey, payload);
+      } catch (error) {}
+      await Store.rawSetAsync(APP.sessionIdentityKey, payload);
+    },
+    clearVerifiedSessionIdentity() {
+      try {
+        const storage = Store.verifiedSessionStorage();
+        if (storage) storage.removeItem(APP.sessionIdentityKey);
+      } catch (error) {}
+      Store.rawDelete(APP.sessionIdentityKey);
+    },
+    verifiedSessionIdentityMatches(state, candidate) {
+      const identity = Store.syncCacheIdentity(state);
+      const verified = candidate || Store.loadVerifiedSessionIdentity();
+      const verifiedAt = Utils.dateTimestamp(verified && verified.verifiedAt) * 1000;
+      return !!(verified && verified.userId === identity.userId && verified.companyId === identity.companyId
+        && verifiedAt > 0 && Date.now() >= verifiedAt && Date.now() - verifiedAt <= Store.verifiedSessionIdentityTtlMs());
+    },
+    startupSyncCacheMatchesPage(state, verifiedIdentity, cache) {
+      const identity = Store.syncCacheIdentity(state);
+      const pageUserId = String(PageData.userId() || '').trim();
+      const pageCompanyId = String(PageData.companyId() || '').trim();
+      // At document-start Torn may not have exposed either live ID yet. A recent
+      // verified marker in the page tab bridges that gap across Ctrl+R; any live
+      // ID which is already available must still agree with the cached identity.
+      if (!identity.userId || !identity.companyId) return false;
+      if (pageUserId && identity.userId !== pageUserId) return false;
+      if (pageCompanyId && identity.companyId !== pageCompanyId) return false;
+      const verified = verifiedIdentity || Store.loadVerifiedSessionIdentity();
+      if (verified && (String(verified.userId || '') !== identity.userId || String(verified.companyId || '') !== identity.companyId)) return false;
+      if (!Store.syncCacheMatches(state, cache || Store.loadSyncCache())) return false;
+      // The saved profile and cache are both written only after an authenticated
+      // company load. This remains a display-only fast path while the live
+      // Torn/Pythagoras access check continues in the background.
+      return true;
+    },
+    startupSyncCacheInfo(state, verifiedIdentity, cache) {
+      const identity = Store.syncCacheIdentity(state);
+      const pageUserId = String(PageData.userId() || '').trim();
+      const pageCompanyId = String(PageData.companyId() || '').trim();
+      if (!identity.userId || !identity.companyId) return { canOpen: false, sliceCount: 0, sliceKeys: [], reason: 'saved identity is incomplete' };
+      if (pageUserId && identity.userId !== pageUserId) return { canOpen: false, sliceCount: 0, sliceKeys: [], reason: 'Torn user does not match the saved user' };
+      if (pageCompanyId && identity.companyId !== pageCompanyId) return { canOpen: false, sliceCount: 0, sliceKeys: [], reason: 'Torn company does not match the saved company' };
+      if (!Store.startupSyncCacheMatchesPage(state, verifiedIdentity, cache)) return { canOpen: false, sliceCount: 0, sliceKeys: [], reason: 'saved cache identity does not match the saved profile' };
+      const sliceKeys = Object.keys(Store.validSyncCacheSlices(state, cache));
+      return { canOpen: sliceKeys.length > 0, sliceCount: sliceKeys.length, sliceKeys, reason: sliceKeys.length ? '' : 'saved data is missing or expired' };
+    },
+    reportUploadSignature(raw) {
+      const row = raw && typeof raw === 'object' ? raw : {};
+      const reportDate = Utils.dateInput(row.reportDate || row.report_date || row.date) || Utils.dayKey(row.timestamp);
+      if (!reportDate) return '';
+      const wages = Utils.num(row.wages ?? row.wageTotal ?? row.wage_total, null);
+      const adBudget = Utils.num(row.adBudget ?? row.ad_budget ?? row.advertisingBudget ?? row.advertising_budget ?? row.advertisement_budget, null);
+      const wagesKnown = wages !== null && row.wagesKnown !== false && row.wages_known !== false;
+      const adBudgetKnown = adBudget !== null && row.adBudgetKnown !== false && row.ad_budget_known !== false && row.advertisingBudgetKnown !== false;
+      return JSON.stringify([
+        reportDate,
+        Utils.int(row.customers, 0),
+        Utils.int(row.income ?? row.grossIncome ?? row.gross_income, 0),
+        wagesKnown ? wages : null,
+        wagesKnown,
+        adBudgetKnown ? adBudget : null,
+        adBudgetKnown
+      ]);
+    },
+    contentSignature(value, omitObservedAt) {
+      const normalize = (item) => {
+        if (Array.isArray(item)) return item.map(normalize);
+        if (!item || typeof item !== 'object') return item;
+        const result = {};
+        Object.keys(item).sort().forEach((key) => {
+          if (['lastSynced', 'updatedAt', 'checkedAt', 'generatedAt', 'businessSyncedAt', 'syncWatermarks', 'syncTransfer', 'workspaceRevision'].includes(key) || (omitObservedAt && ['observedAt', 'syncedAt'].includes(key))) return;
+          result[key] = normalize(item[key]);
+        });
+        return result;
+      };
+      return JSON.stringify(normalize(value));
+    },
+    async contentDigest(value, omitObservedAt) {
+      const bytes = new TextEncoder().encode(Store.contentSignature(value, omitObservedAt));
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    },
+    async uploadDelta(state, request) {
+      const acknowledged = Store.syncTransfer(state).acknowledged;
+      const updates = [];
+      const fields = request.path === '/sync/staff' ? ['members', 'snapshots', 'dailyHistory']
+        : request.path === '/sync/events' ? ['events'] : [];
+      if (fields.length) {
+        const payload = Object.assign({}, request.payload);
+        for (const field of fields) {
+          payload[field] = [];
+          for (const row of request.payload[field] || []) {
+            const key = `${request.path}:${field}:${row.userId || row.id || row.eventId || row.sourceEventId}:${row.date || (field === 'snapshots' ? Utils.tctWorkingDayKey() : '')}`;
+            const signature = await Store.contentDigest(row, field === 'dailyHistory' || field === 'snapshots');
+            if (acknowledged[key] === signature) continue;
+            payload[field].push(row);
+            updates.push([key, signature]);
+          }
+        }
+        return { payload, updates, empty: fields.every((field) => !payload[field].length) };
+      }
+      if (['/sync/business', '/sync/stock'].includes(request.path)) {
+        const signature = await Store.contentDigest(request.payload, request.path === '/sync/stock');
+        updates.push([request.path, signature]);
+        return { payload: request.payload, updates, empty: acknowledged[request.path] === signature };
+      }
+      return { payload: request.payload, updates, empty: false };
+    },
+    syncTransfer(state) {
+      state.company.syncTransfer = state.company.syncTransfer || { acknowledged: {} };
+      state.company.syncTransfer.acknowledged = state.company.syncTransfer.acknowledged || {};
+      return state.company.syncTransfer;
+    },
+    acceptSyncReceipt(state, receipt) {
+      if (!receipt) return;
+      const transfer = Store.syncTransfer(state);
+      const parts = String(transfer.workspaceRevision || '').split(':');
+      transfer.workspaceRevision = parts[0] === String(receipt.previous) && parts.length === 2
+        ? `${receipt.revision}:${parts[1]}` : '';
+    },
+    reportSourceEventId(raw) {
+      const row = raw && typeof raw === 'object' ? raw : {};
+      const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+      const nested = row.raw && typeof row.raw === 'object' ? row.raw : {};
+      const candidates = [
+        row.sourceEventId, row.source_event_id,
+        metadata.sourceEventId, metadata.source_event_id, metadata.id,
+        nested.sourceEventId, nested.source_event_id,
+        row.eventId, row.event_id, row.id
+      ];
+      for (const candidate of candidates) {
+        const value = String(candidate || '').trim();
+        if (!value || /^(?:\d+:)?daily:\d{4}-\d{2}-\d{2}$/i.test(value)) continue;
+        return value;
+      }
+      return '';
+    },
+    captureServerReportSignatures(rows) {
+      Store.serverReportSignatures = new Map();
+      Store.serverReportSourceSignatures = new Map();
+      Store.serverReportSourceIdsByDate = new Map();
+      (Array.isArray(rows) ? rows : []).forEach((row) => {
+        const date = Utils.dateInput(row && (row.reportDate || row.report_date || row.date)) || Utils.dayKey(row && row.timestamp);
+        const signature = Store.reportUploadSignature(row);
+        if (date && signature) Store.serverReportSignatures.set(date, signature);
+        const sourceEventId = Store.reportSourceEventId(row);
+        if (date && sourceEventId) Store.serverReportSourceIdsByDate.set(date, sourceEventId);
+        if (sourceEventId && signature) Store.serverReportSourceSignatures.set(sourceEventId, signature);
+      });
+      Store.serverReportSignaturesReady = Array.isArray(rows);
+    },
+    changedServerReportRows(rows) {
+      const source = Array.isArray(rows) ? rows : [];
+      if (!Store.serverReportSignaturesReady) return source;
+      return source.filter((row) => {
+        const date = Utils.dateInput(row && (row.reportDate || row.report_date || row.date)) || Utils.dayKey(row && row.timestamp);
+        const signature = Store.reportUploadSignature(row);
+        const sourceEventId = Store.reportSourceEventId(row);
+        if (sourceEventId) {
+          const sourceSignature = Store.serverReportSourceSignatures.get(sourceEventId);
+          if (sourceSignature !== undefined) return sourceSignature !== signature;
+          const serverSourceEventId = Store.serverReportSourceIdsByDate.get(date);
+          return !serverSourceEventId || serverSourceEventId !== sourceEventId || Store.serverReportSignatures.get(date) !== signature;
+        }
+        return !date || !signature || Store.serverReportSignatures.get(date) !== signature;
+      });
+    },
+    markServerReportRows(rows) {
+      (Array.isArray(rows) ? rows : []).forEach((row) => {
+        const date = Utils.dateInput(row && (row.reportDate || row.report_date || row.date)) || Utils.dayKey(row && row.timestamp);
+        const signature = Store.reportUploadSignature(row);
+        if (date && signature) Store.serverReportSignatures.set(date, signature);
+        const sourceEventId = Store.reportSourceEventId(row);
+        if (date && sourceEventId) Store.serverReportSourceIdsByDate.set(date, sourceEventId);
+        if (sourceEventId && signature) Store.serverReportSourceSignatures.set(sourceEventId, signature);
+      });
+      Store.serverReportSignaturesReady = true;
+    },
     parseSyncCache(raw) {
       if (!raw) return null;
       try {
@@ -1456,18 +2403,118 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return null;
       }
     },
+    pdaStorageApi() {
+      const usable = (candidate) => candidate && typeof candidate.get === 'function' && typeof candidate.set === 'function'
+        && (typeof candidate.delete === 'function' || typeof candidate.remove === 'function');
+      try { if (typeof PDA_storage !== 'undefined' && usable(PDA_storage)) return PDA_storage; } catch (error) {}
+      try { if (typeof window !== 'undefined' && usable(window.PDA_storage)) return window.PDA_storage; } catch (error) {}
+      return null;
+    },
+    async pdaStorageDelete(api, key) {
+      const remove = api && (api.delete || api.remove);
+      if (typeof remove === 'function') await remove.call(api, key);
+    },
+    syncCachePayloadMatches(raw, cache, payload) {
+      if (typeof raw === 'string' && raw === payload) return true;
+      const parsed = Store.parseSyncCache(raw);
+      return !!(parsed && JSON.stringify(parsed) === JSON.stringify(cache));
+    },
+    async deleteLegacySyncCache() {
+      const gm = Store.gmApi();
+      const remove = gm && (gm.deleteValue || gm.delete);
+      try { if (typeof remove === 'function') await remove.call(gm, APP.syncCacheKey); } catch (error) {
+        console.warn('[Pythagoras Project - CIS] Could not remove the old userscript sync cache.', error);
+      }
+      try { if (typeof GM_deleteValue === 'function') await GM_deleteValue(APP.syncCacheKey); } catch (error) {
+        console.warn('[Pythagoras Project - CIS] Could not remove the old GM sync cache.', error);
+      }
+      try { localStorage.removeItem(APP.syncCacheKey); } catch (error) {
+        console.warn('[Pythagoras Project - CIS] Could not remove the old localStorage sync cache.', error);
+      }
+    },
+    async persistPdaSyncCache(cache, options) {
+      const api = Store.pdaStorageApi();
+      if (!api) return false;
+      const payload = JSON.stringify(cache);
+      const writeAndVerify = async () => {
+        await api.set(APP.syncCacheKey, payload);
+        const saved = await api.get(APP.syncCacheKey);
+        if (!Store.syncCachePayloadMatches(saved, cache, payload)) throw new Error('PDA cache verification failed.');
+      };
+      try {
+        await writeAndVerify();
+      } catch (firstError) {
+        // The sync cache is disposable. Removing the prior value before one
+        // retry avoids Torn PDA quota failures caused by replacing a large row.
+        try {
+          await Store.pdaStorageDelete(api, APP.syncCacheKey);
+          await writeAndVerify();
+        } catch (retryError) {
+          try { await Store.pdaStorageDelete(api, APP.syncCacheKey); } catch (deleteError) {}
+          console.warn('[Pythagoras Project - CIS] Torn PDA sync cache is too large to persist; using the in-memory cache for this session.', retryError || firstError);
+          return false;
+        }
+      }
+      if (options && options.removeLegacy) await Store.deleteLegacySyncCache();
+      return true;
+    },
+    async deleteSyncCacheStorage() {
+      const api = Store.pdaStorageApi();
+      if (api) {
+        try { await Store.pdaStorageDelete(api, APP.syncCacheKey); } catch (error) {
+          console.warn('[Pythagoras Project - CIS] Torn PDA sync cache delete failed.', error);
+        }
+      }
+      await Store.deleteLegacySyncCache();
+    },
+    queueSyncCacheWrite(task) {
+      return Promise.resolve(Store.syncCacheWritePromise).catch(() => false).then(task);
+    },
     loadSyncCache() {
-      return Store.parseSyncCache(Store.rawGet(APP.syncCacheKey));
+      if (Store.syncCacheMemory) return Store.syncCacheMemory;
+      Store.syncCacheMemory = Store.parseSyncCache(Store.rawGet(APP.syncCacheKey));
+      return Store.syncCacheMemory;
+    },
+    async loadSyncCacheAsync() {
+      const api = Store.pdaStorageApi();
+      if (api) {
+        try {
+          const nativeRaw = await api.get(APP.syncCacheKey);
+          const nativeCache = Store.parseSyncCache(nativeRaw);
+          if (nativeCache) {
+            Store.syncCacheMemory = nativeCache;
+            await Store.deleteLegacySyncCache();
+            return nativeCache;
+          }
+        } catch (error) {
+          console.warn('[Pythagoras Project - CIS] Torn PDA sync cache read failed; checking the legacy cache.', error);
+        }
+        const legacyRaw = await Store.rawGetAsync(APP.syncCacheKey);
+        const legacyCache = Store.parseSyncCache(legacyRaw);
+        Store.syncCacheMemory = legacyCache;
+        if (legacyRaw && !legacyCache) await Store.deleteLegacySyncCache();
+        if (legacyCache) await Store.persistPdaSyncCache(legacyCache, { removeLegacy: true });
+        return legacyCache;
+      }
+      const cache = Store.parseSyncCache(await Store.rawGetAsync(APP.syncCacheKey));
+      Store.syncCacheMemory = cache;
+      return cache;
     },
     saveSyncCache(cache) {
       if (!cache || !cache.slices || !Object.keys(cache.slices).length) {
-        Store.rawDelete(APP.syncCacheKey);
+        Store.syncCacheMemory = null;
+        Store.syncCacheWritePromise = Store.queueSyncCacheWrite(() => Store.deleteSyncCacheStorage());
+        return;
+      }
+      Store.syncCacheMemory = cache;
+      if (Store.pdaStorageApi()) {
+        Store.syncCacheWritePromise = Store.queueSyncCacheWrite(() => Store.persistPdaSyncCache(cache, { removeLegacy: true }));
         return;
       }
       Store.rawSet(APP.syncCacheKey, JSON.stringify(cache));
     },
-    validSyncCacheSlices(state) {
-      const cache = Store.loadSyncCache();
+    validSyncCacheSlices(state, loadedCache) {
+      const cache = loadedCache || Store.loadSyncCache();
       if (!Store.syncCacheMatches(state, cache)) return {};
       const now = Date.now();
       const slices = cache.slices && typeof cache.slices === 'object' && !Array.isArray(cache.slices) ? cache.slices : {};
@@ -1485,12 +2532,13 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       return valid;
     },
-    applySyncCache(state) {
+    applySyncCache(state, options, loadedCache) {
       if (!state) return state;
-      const slices = Store.validSyncCacheSlices(state);
+      const slices = Store.validSyncCacheSlices(state, loadedCache);
       const cloneSlice = (key) => slices[key] ? Utils.clone(slices[key]) : null;
       const business = cloneSlice('business');
       if (business) {
+        if (business.syncTransfer) state.company.syncTransfer = Utils.clone(business.syncTransfer);
         if (business.companyProfile) state.company.profile = Store.merge(state.company.profile || {}, business.companyProfile);
         if (business.companyDetailed) state.company.detailed = Store.merge(state.company.detailed || {}, business.companyDetailed);
         if (Array.isArray(business.adBudgetHistory)) state.company.adBudgetHistory = Store.mergeAdBudgetHistory(state.company.adBudgetHistory || [], business.adBudgetHistory);
@@ -1502,20 +2550,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const employees = cloneSlice('employees');
       if (employees) {
         if (Array.isArray(employees.staffCurrent)) state.staff.current = employees.staffCurrent;
+        if (Array.isArray(employees.staffPast)) state.staff.past = employees.staffPast;
         if (Array.isArray(employees.efficiencyHistory)) state.staff.efficiencyHistory = Store.mergeEmployeeDailyHistory(state.staff.efficiencyHistory || [], employees.efficiencyHistory);
         if (Array.isArray(employees.profileEmployees)) state.company.profile.employees = employees.profileEmployees;
         if (employees.companyProfile) state.company.profile = Store.merge(state.company.profile || {}, employees.companyProfile);
+        if (employees.staffLogSync) state.company.staffLogSync = Store.merge(state.company.staffLogSync || {}, employees.staffLogSync);
       }
       const stock = cloneSlice('stock');
       if (stock) {
         if (stock.stockSettings) state.company.stockSettings = Store.normaliseStockSettings(stock.stockSettings);
         if (stock.companyStock) state.company.stock = stock.companyStock;
         if (Array.isArray(stock.stockHistory)) state.company.stockHistory = stock.stockHistory;
+        if (Array.isArray(stock.stockOrders)) state.company.stockOrders = Store.normaliseStockOrders([].concat(state.company.stockOrders || [], stock.stockOrders), state.settings.companyId);
+        if (stock.stockOrderSync) state.company.stockOrderSync = Store.mergeStockOrderSync(state.company.stockOrderSync, stock.stockOrderSync);
         Store.applyStockSettings(state);
       }
       const news = cloneSlice('news');
       if (news) {
-        if (Array.isArray(news.timeline)) state.staff.timeline = Timeline.reclassify(Timeline.mergeTimeline(state.staff.timeline || [], news.timeline));
+        if (state.ui.timelineEnabled !== false && Array.isArray(news.timeline)) {
+          const merged = Timeline.mergeTimeline(state.staff.timeline || [], news.timeline);
+          state.staff.timeline = options && options.deferReclassify ? merged : Timeline.reclassify(merged);
+        }
         if (news.newsSync) state.company.newsSync = Store.merge(state.company.newsSync || {}, news.newsSync);
         if (news.analytics) state.analytics = Store.merge(state.analytics || {}, news.analytics);
       }
@@ -1534,6 +2589,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (!state) return {};
       if (kind === 'business') {
         return {
+          syncTransfer: Utils.clone(Store.syncTransfer(state)),
           companyProfile: Utils.clone(state.company.profile || {}),
           companyDetailed: Utils.clone(state.company.detailed || {}),
           adBudgetHistory: Utils.clone(state.company.adBudgetHistory || []),
@@ -1552,15 +2608,17 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (kind === 'employees') {
         return {
           staffCurrent: Utils.clone(state.staff.current || []),
+          staffPast: Utils.clone(state.staff.past || []),
           efficiencyHistory: Utils.clone(state.staff.efficiencyHistory || []),
           profileEmployees: Utils.clone(state.company.profile.employees || []),
+          staffLogSync: Utils.clone(state.company.staffLogSync || {}),
           companyProfile: {
             currentEmployees: state.company.profile.currentEmployees || 0,
             employeeWagesSyncedAt: state.company.profile.employeeWagesSyncedAt || ''
           }
         };
       }
-      if (kind === 'stock') return { companyStock: Utils.clone(state.company.stock || {}), stockSettings: Utils.clone(state.company.stockSettings || {}), stockHistory: Utils.clone(state.company.stockHistory || []) };
+      if (kind === 'stock') return { companyStock: Utils.clone(state.company.stock || {}), stockSettings: Utils.clone(state.company.stockSettings || {}), stockHistory: Utils.clone(state.company.stockHistory || []), stockOrders: Utils.clone(state.company.stockOrders || []), stockOrderSync: Utils.clone(state.company.stockOrderSync || {}) };
       if (kind === 'news') return { timeline: Utils.clone(state.staff.timeline || []), newsSync: Utils.clone(state.company.newsSync || {}), analytics: Utils.clone(state.analytics || {}) };
       if (kind === 'trainingLog') return { trainingLog: Utils.clone(state.trainingLog || []), ledger: Utils.clone(state.ledger || []) };
       if (kind === 'planner') return { planner: Utils.clone(state.planner || {}) };
@@ -1581,14 +2639,15 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       });
       Store.saveSyncCache(cache);
     },
-    save(state) {
+    save(state, options) {
       Ledger.prepare(state);
       Store.saveProfile(state);
       Store.saveUiPreferences(state);
       Store.saveStockLocalEdits(state);
+      Store.saveTestimonialsLocal(state && state.testimonials);
       try {
         const ui = typeof window !== 'undefined' ? window.__PPCIS_UI : null;
-        if (ui && ui.state === state && typeof ui.scheduleWorkspaceMirrorSave === 'function') ui.scheduleWorkspaceMirrorSave('state-save', 1800);
+        if (!(options && options.skipMirror) && ui && ui.state === state && typeof ui.scheduleWorkspaceMirrorSave === 'function') ui.scheduleWorkspaceMirrorSave('state-save', 1800);
       } catch (error) {}
     },
     workspaceBaseUrl(state) {
@@ -1624,11 +2683,34 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (!Store.canUseCloudWorkspace(state)) return state;
       try {
         const base = Store.workspaceBaseUrl(state);
-        const data = await ApiClient.postJson(`${base}/api/cis/bootstrap`, Store.workspacePayload(state, { company: state.company.profile || {} }), 30000);
-        if (!data || !data.ok || !data.data) return state;
-        return Store.applyCloudBootstrap(state, data);
+        const transfer = Store.syncTransfer(state);
+        const requiredSlices = ['business', 'employees', 'stock', 'news', 'trainingLog', 'planner'];
+        const cached = Store.loadSyncCache();
+        const slices = Store.syncCacheMatches(state, cached) ? Store.validSyncCacheSlices(state, cached) : {};
+        const complete = requiredSlices.every((kind) => !!slices[kind]);
+        const data = await ApiClient.postJson(`${base}/api/cis/bootstrap`, Store.workspacePayload(state, {
+          company: state.company.profile || {},
+          syncProtocol: 1,
+          knownRevision: complete ? transfer.workspaceRevision || '' : '',
+          includeTimeline: state.ui.timelineEnabled !== false
+        }), 30000);
+        if (data && data.ok && data.unchanged && complete) {
+          state.entitlement = Store.merge(state.entitlement || {}, data.entitlement || {});
+          state.sync.workspaceLoadError = '';
+          Store.captureServerReportSignatures(transfer.reports || []);
+          return state;
+        }
+        if (!data || !data.ok || !data.data) {
+          if (options && options.strict) throw new Error(data && data.reason || 'Cloud workspace could not be loaded.');
+          return state;
+        }
+        const next = Store.applyCloudBootstrap(state, data);
+        next.company.syncTransfer = { workspaceRevision: data.workspaceRevision || '', reports: data.data.dailyReports || [], acknowledged: {} };
+        Store.updateSyncCache(next, ['business', 'employees', 'stock', 'news', 'trainingLog', 'planner']);
+        return next;
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] Cloud workspace load failed.', error);
+        if (options && options.strict) throw error;
         return state;
       }
     },
@@ -1641,7 +2723,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const companyId = String(state.settings.companyId || state.company.profile.id || PageData.companyId() || '').trim();
       if (!companyId) throw new Error('Company ID is required before uploading parsed sync data.');
       const path = `/api/cis/company/${encodeURIComponent(companyId)}${suffix}`;
-      return Store.cisApi(state, path, Object.assign({ companyId }, payload || {}), timeout || 30000);
+      const result = await Store.cisApi(state, path, Object.assign({ companyId, syncProtocol: 1 }, payload || {}), timeout || 30000);
+      if (result && result.ok) Store.acceptSyncReceipt(state, result.syncReceipt);
+      return result;
     },
     async saveCloudWorkspace(state, options) {
       if (!Store.canUseCloudWorkspace(state)) return null;
@@ -1665,8 +2749,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const detailed = state.company && state.company.detailed || {};
       const profile = state.company && state.company.profile || {};
       const companyName = String(profile.name || profile.companyName || detailed.name || detailed.companyName || '').trim();
+      const cloudState = Store.cloudState(state);
+      const transfer = Store.syncTransfer(state);
+      const signature = await Store.contentDigest(cloudState);
+      if (!(options && options.snapshot) && transfer.acknowledged.mirror === signature) return { unchanged: true };
       const result = await Store.cisCompanyApi(state, '/sync/workspace', {
-        state: Store.cloudState(state),
+        state: cloudState,
         companyName,
         company: {
           id: profile.id || detailed.id || state.settings.companyId || PageData.companyId() || '',
@@ -1681,6 +2769,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         snapshotReason: options && options.reason || 'autosave'
       }, options && options.timeout || 30000);
       if (!result || !result.ok) throw new Error(result && result.reason || 'Workspace mirror save failed.');
+      transfer.acknowledged.mirror = signature;
+      Store.updateSyncCache(state, 'business');
       return result.saved || null;
     },
     async deleteCloudWorkspace(state, options) {
@@ -1731,10 +2821,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         playerId: row.user_id ? String(row.user_id) : String(meta.playerId || meta.userId || ''),
         playerName: meta.playerName || meta.name || '',
         position: row.position || meta.position || meta.role || '',
+        positionSource: meta.positionSource || '',
+        positionNewsId: meta.positionNewsId || '',
         amount: row.amount || meta.amount || 0,
         customers: row.customers || meta.customers || 0,
         income: row.income || meta.income || 0,
         trainCount: Utils.int(meta.trainCount || meta.count, 0),
+        exactCount: Utils.int(meta.exactCount || meta.exact_count, 0),
+        exactEvents: Array.isArray(meta.exactEvents) ? meta.exactEvents.map((event) => Object.assign({}, event)) : [],
+        source: meta.source || '',
+        exactTraining: meta.exactTraining === true || meta.exact_training === true,
         plainText: meta.plainText || meta.text || meta.message || ''
       };
       if (Store.isDailyReportLike(event)) {
@@ -1773,9 +2869,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     reportToTimeline(row) {
       const date = Utils.dateInput(row.report_date || row.reportDate || row.date) || Utils.dayKey(row.timestamp);
       const stamp = Utils.int(row.timestamp, 0) || Utils.dateTimestamp(`${date}T19:04:00`) || Utils.dateTimestamp(date);
+      const sourceEventId = Store.reportSourceEventId(row);
+      const eventId = sourceEventId || `daily:${date}`;
+      const wagesKnownFlag = row.wagesKnown ?? row.wages_known;
+      const adBudgetKnownFlag = row.adBudgetKnown ?? row.ad_budget_known ?? row.advertisingBudgetKnown;
+      const wagesValue = row.wages ?? row.wage_total ?? row.total_wages;
+      const adBudgetValue = row.ad_budget ?? row.advertising_budget ?? row.advertisement_budget;
       return {
-        id: `daily:${date}`,
-        eventId: `daily:${date}`,
+        id: eventId,
+        eventId,
+        sourceEventId: sourceEventId || undefined,
         timestamp: stamp,
         date,
         reportDate: date,
@@ -1783,10 +2886,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         category: 'daily_report',
         customers: Utils.int(row.customers, 0),
         income: Utils.int(row.income, 0),
-        wages: Utils.num(row.wages ?? row.wage_total ?? row.total_wages, 0),
-        wagesKnown: row.wages !== undefined || row.wage_total !== undefined || row.total_wages !== undefined,
-        adBudget: Utils.num(row.ad_budget ?? row.advertising_budget ?? row.advertisement_budget, 0),
-        adBudgetKnown: row.ad_budget !== undefined || row.advertising_budget !== undefined || row.advertisement_budget !== undefined,
+        wages: Utils.num(wagesValue, 0),
+        wagesKnown: wagesKnownFlag === true || (wagesKnownFlag !== false && wagesValue !== undefined && wagesValue !== null),
+        wagesInvalidated: row.wagesInvalidated === true || row.wages_invalidated === true,
+        wageEvidenceVersion: Utils.int(row.wageEvidenceVersion ?? row.wage_evidence_version, 0),
+        adBudget: Utils.num(adBudgetValue, 0),
+        adBudgetKnown: adBudgetKnownFlag === true || (adBudgetKnownFlag !== false && adBudgetValue !== undefined && adBudgetValue !== null),
         plainText: Store.dailyReportText({
           reportDate: date,
           timestamp: stamp,
@@ -1796,6 +2901,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       };
     },
     dbOrderToLedger(row) {
+      const sourceEventId = String(row.source_event_id || row.sourceEventId || '').trim().replace(/^log4810:/i, '');
+      const sourceKind = String(row.source_kind || row.sourceKind || '').trim().toLowerCase();
       return {
         id: row.order_id || '',
         orderId: row.order_id || '',
@@ -1809,10 +2916,20 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         usedTrains: Utils.int(row.used_trains, 0),
         contractType: row.contract_type || 'paid',
         manualDiscount: Utils.int(row.manual_discount, 0),
+        merits: Utils.int(row.merits, 0),
         applyDiscount: row.apply_discount !== false,
         paid: !!row.paid,
         done: !!row.done,
         entryDate: row.entry_date || '',
+        comment: String(row.comment || row.source_log_text || '').slice(0, 500),
+        primaryStat: String(row.primary_stat || row.primaryStat || '').trim().toLowerCase(),
+        secondaryStat: String(row.secondary_stat || row.secondaryStat || '').trim().toLowerCase(),
+        requestedPosition: String(row.requested_position || row.requestedPosition || '').trim(),
+        sourceEventId,
+        sourceLogId: sourceEventId ? `log4810:${sourceEventId}` : '',
+        sourceLogKey: sourceEventId ? `log4810:${sourceEventId}` : '',
+        sourceKind,
+        source: sourceKind,
         createdAt: row.created_at || '',
         updatedAt: row.updated_at || ''
       };
@@ -1877,6 +2994,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     applyCloudBootstrap(state, response) {
       const localProfile = Store.profileFromState(state || {});
+      const verifiedKeyInfo = Utils.clone(state && state.settings && state.settings.keyInfo || DEFAULTS.settings.keyInfo);
       let next = Store.applyProfile(Store.applyAdminConfig(Store.migrate(Store.merge(Utils.clone(DEFAULTS), state || {}))), localProfile);
       const localStaffEdits = next.staff && next.staff.localEdits && typeof next.staff.localEdits === 'object' && !Array.isArray(next.staff.localEdits) ? Utils.clone(next.staff.localEdits) : {};
       const localStaffEditVersion = Utils.int(next.staff && next.staff.localEditVersion, 0);
@@ -1885,6 +3003,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const company = data.company || {};
       const settings = data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) ? data.settings : {};
       const watermarks = data.watermarks && typeof data.watermarks === 'object' && !Array.isArray(data.watermarks) ? data.watermarks : {};
+      Store.captureServerReportSignatures(data.dailyReports);
       const plain = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
       const mergeCloudObjects = (target, sources) => {
         sources.forEach((source) => {
@@ -1895,6 +3014,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       next.entitlement = Store.merge(next.entitlement || {}, response.entitlement || response.license || {});
       next.settings = Store.merge(next.settings || {}, settings);
       next = Store.applyProfile(next, localProfile);
+      if (verifiedKeyInfo.lastChecked) {
+        next.settings.keyInfo = Store.merge(Utils.clone(DEFAULTS.settings.keyInfo), verifiedKeyInfo);
+      }
       next.company.syncWatermarks = watermarks;
       const foundedAt = company.founded_at || company.foundedAt || '';
       const foundedTimestamp = Utils.dateTimestamp(foundedAt);
@@ -1931,6 +3053,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         .concat(Array.isArray(settings.adBudgetChangeEvents) ? settings.adBudgetChangeEvents : [])
         .concat(Array.isArray(data.adBudgetChangeEvents) ? data.adBudgetChangeEvents : []), next.settings.companyId || next.company.profile.id);
       next.company.adBudgetLogSync = Store.merge(next.company.adBudgetLogSync || {}, settings.adBudgetLogSync || data.adBudgetLogSync || {});
+      next.company.staffLogSync = Store.merge(next.company.staffLogSync || {}, settings.staffLogSync || data.staffLogSync || {});
       next.company.adBudgetHistory = Store.mergeAdBudgetHistory(next.company.adBudgetHistory || [], Store.adBudgetHistoryFromChangeEvents(
         next.company.adBudgetChangeEvents,
         next.company.profile.foundedAt || next.company.profile.created || next.company.profile.foundedTimestamp
@@ -1951,11 +3074,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       next.staff.efficiencyHistory = Store.mergeEmployeeDailyHistory(next.staff.efficiencyHistory || [], data.employeeDailyHistory || data.employee_daily_history || []);
       next.staff.localEdits = localStaffEdits;
       next.staff.localEditVersion = localStaffEditVersion;
-      const timeline = (data.events || []).map((row) => Store.dbEventToTimeline(row));
-      const reports = (data.dailyReports || []).map((row) => Store.reportToTimeline(row));
-      next.staff.timeline = Timeline.mergeTimeline(timeline, reports);
-      next.trainingLog = Timeline.mergeTrainingRows(Timeline.trainingLogsFromEvents(timeline, next).concat(localTrainingLogRows), next);
-      next.analytics.weeks = Timeline.analyticsFromEvents(next.staff.timeline, next);
+      if (next.ui.timelineEnabled !== false) {
+        const timeline = (data.events || []).map((row) => Store.dbEventToTimeline(row));
+        const reports = (data.dailyReports || []).map((row) => Store.reportToTimeline(row));
+        next.staff.timeline = Timeline.mergeTimeline(timeline, reports);
+        next.trainingLog = Timeline.mergeTrainingRows(Timeline.trainingLogsFromEvents(timeline, next).concat(localTrainingLogRows), next);
+        next.analytics.weeks = Timeline.analyticsFromEvents(next.staff.timeline, next);
+      } else {
+        const reports = (data.dailyReports || []).map((row) => Store.reportToTimeline(row));
+        next.staff.timeline = [];
+        next.trainingLog = Timeline.mergeTrainingRows(localTrainingLogRows, next);
+        next.analytics.weeks = Timeline.analyticsFromEvents(reports, next);
+      }
       next.ledger = Store.mergeLedgerRows((data.trainingOrders || []).map((row) => Store.dbOrderToLedger(row)), Store.loadLedgerPending().orders);
       if (watermarks.events) {
         next.company.newsSync.latestTimestamp = Math.max(Utils.int(next.company.newsSync.latestTimestamp, 0), Utils.int(watermarks.events.latestTimestamp, 0));
@@ -2053,15 +3183,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Store.saveCompanySnapshots(snapshots);
     },
     clearAll() {
+      Store.clearVerifiedSessionIdentity();
+      Store.syncCacheMemory = null;
       Store.rawDelete(APP.profileKey);
       Store.rawDelete(APP.storageKey);
       Store.rawDelete(APP.companiesKey);
       Store.rawDelete(APP.staffEditsKey);
       Store.rawDelete(APP.ledgerPendingKey);
-      Store.rawDelete(APP.syncCacheKey);
+      Store.syncCacheWritePromise = Store.queueSyncCacheWrite(() => Store.deleteSyncCacheStorage());
       Store.rawDelete(APP.notificationDismissalsKey);
       Store.rawDelete(APP.uiPreferencesKey);
       Store.rawDelete(APP.stockEditsKey);
+      Store.rawDelete(APP.testimonialsKey);
+      Store.testimonialsSaveRef = null;
     },
     applyAdminConfig(state) {
       if (!BUILD_CONFIG.enabled) return state;
@@ -2090,11 +3224,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       state.ui = Object.assign({}, DEFAULTS.ui, state.ui || {});
       state.ui.collapsedPanels = state.ui.collapsedPanels || {};
       state.ui.detailOpenState = state.ui.detailOpenState || {};
-      state.ui.panelSizes = state.ui.panelSizes || {};
+      delete state.ui.editMode;
+      delete state.ui.panelSizes;
       state.ui.tableSorts = state.ui.tableSorts || {};
       state.ui.analyticsExpanded = state.ui.analyticsExpanded || {};
+      state.ui.plannerPositionRestores = Array.isArray(state.ui.plannerPositionRestores) ? state.ui.plannerPositionRestores : [];
       state.ui.reportSections = Object.assign({}, DEFAULTS.ui.reportSections, state.ui.reportSections || {});
       state.ui.graphSeries = Object.assign({}, DEFAULTS.ui.graphSeries, state.ui.graphSeries || {});
+      state.ui.staffEeSeries = Object.assign({}, DEFAULTS.ui.staffEeSeries, state.ui.staffEeSeries || {});
       if (state.ui.tab === 'detailed') state.ui.tab = 'profile';
       if (state.ui.tab === 'lic' + 'ense') state.ui.tab = 'settings';
       delete state['lic' + 'ense'];
@@ -2108,15 +3245,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       state.company.adBudgetHistory = Store.normaliseAdBudgetHistory(state.company.adBudgetHistory || []);
       state.company.adBudgetChangeEvents = Store.normaliseAdBudgetChangeEvents(state.company.adBudgetChangeEvents || [], settings.companyId || state.company.profile.id);
       state.company.adBudgetLogSync = Store.merge(Utils.clone(DEFAULTS.company.adBudgetLogSync), state.company.adBudgetLogSync || {});
+      state.company.staffLogSync = Store.merge(Utils.clone(DEFAULTS.company.staffLogSync), state.company.staffLogSync || {});
       state.company.adBudgetHistory = Store.mergeAdBudgetHistory(state.company.adBudgetHistory, Store.adBudgetHistoryFromChangeEvents(
         state.company.adBudgetChangeEvents,
         state.company.profile.foundedAt || state.company.profile.created || state.company.profile.foundedTimestamp
       ));
       state.company.operatingCostHistory = Store.normaliseOperatingCostHistory(state.company.operatingCostHistory || []);
+      state.company.stockOrders = Store.normaliseStockOrders(state.company.stockOrders || [], settings.companyId || state.company.profile.id);
+      state.company.stockOrderSync = Store.normaliseStockOrderSync(state.company.stockOrderSync);
       state.company.newsSync = Store.merge(Utils.clone(DEFAULTS.company.newsSync), state.company.newsSync || {});
       state.company.newsSync.reportGapAttempts = state.company.newsSync.reportGapAttempts && typeof state.company.newsSync.reportGapAttempts === 'object' && !Array.isArray(state.company.newsSync.reportGapAttempts)
         ? state.company.newsSync.reportGapAttempts
         : {};
+      state.testimonials = Store.normaliseTestimonials(state.testimonials);
       const currentDismissalDay = Utils.tctWorkingDayKey();
       const savedDismissals = state.dismissedNotifications;
       state.dismissedNotifications = {};
@@ -2154,6 +3295,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         vars: UI.themeVars(theme && theme.vars)
       })).filter((theme) => theme.id && theme.name) : [];
       settings.plannerPriority = Store.merge(Utils.clone(DEFAULTS.settings.plannerPriority), settings.plannerPriority || {});
+      settings.paidTrainAllocation = Planner.paidAllocationMode(settings);
       settings.notifications = Store.merge(Utils.clone(DEFAULTS.settings.notifications), settings.notifications || {});
       settings.wageRoleRequirements = settings.wageRoleRequirements || {};
       settings.dateFormat = settings.dateFormat || DEFAULTS.settings.dateFormat;
@@ -2161,6 +3303,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const queuePolicy = String(settings.plannerPriority.queuePolicy || DEFAULTS.settings.plannerPriority.queuePolicy || 'rotation').trim();
       settings.plannerPriority.queuePolicy = ['director', 'rotation', 'lowest_stats', 'role_closest', 'role_gap'].includes(queuePolicy) ? queuePolicy : DEFAULTS.settings.plannerPriority.queuePolicy;
       settings.plannerPriority.paidFirst = settings.plannerPriority.paidFirst !== false;
+      settings.plannerPriority.riskMode = String(settings.plannerPriority.riskMode || '').trim().toLowerCase() === 'balance' ? 'balance' : 'fixed';
       if (!settings.companyTypeId && settings.companyTypeName) {
         const typeMatch = Object.entries(Company.typeNames).find(([, name]) => String(name).toLowerCase() === String(settings.companyTypeName).toLowerCase());
         if (typeMatch) settings.companyTypeId = typeMatch[0];
@@ -2336,6 +3479,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       try { return typeof unsafeWindow !== 'undefined' ? unsafeWindow : window; } catch (error) { return window; }
     },
     userId() {
+      // Torn exposes the signed-in account ID in the readable numeric `uid`
+      // cookie before its page globals and navigation DOM exist. Use only that
+      // non-secret ID as an early cache identity hint; the Torn API remains the
+      // authoritative authentication and company-access check.
+      const cookieUserId = Utils.int(cookieValue('uid'), 0);
+      if (cookieUserId > 0) return String(cookieUserId);
       const page = PageData.win();
       const candidates = [page.userID, page.userid, page.User && page.User.id, page.User && page.User.userID, page.Torn && page.Torn.user && page.Torn.user.id];
       for (const value of candidates) {
@@ -2378,6 +3527,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
   };
 
   const ApiClient = {
+    async fetchWithTimeout(url, options, timeout) {
+      const controller = new AbortController();
+      let settled = false;
+      const timeoutTask = Utils.sleep(timeout || 20000);
+      const deadline = timeoutTask.then(() => {
+        if (settled) return;
+        controller.abort();
+        throw new Error('Request timed out. Please retry the sync.');
+      });
+      try {
+        return await Promise.race([
+          fetch(url, Object.assign({}, options || {}, { signal: controller.signal })).then(async (response) => ({
+            status: response.status, ok: response.ok, text: await response.text()
+          })),
+          deadline
+        ]);
+      } finally {
+        settled = true;
+        if (typeof timeoutTask.cancel === 'function') timeoutTask.cancel();
+      }
+    },
     tornQueue: Promise.resolve(),
     tornMinIntervalMs: 2200,
     tornLastRequestKey: 'pp_cis_torn_api_last_request_at',
@@ -2417,7 +3587,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           })) {
           return;
         }
-        fetch(url.toString()).then((response) => response.text()).then((text) => ApiClient.parseResponse(text, resolve, reject)).catch(reject);
+        ApiClient.fetchWithTimeout(url.toString()).then((response) => ApiClient.parseResponse(response.text, resolve, reject)).catch(reject);
       }));
     },
     parseResponse(text, resolve, reject) {
@@ -2449,7 +3619,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           })) {
           return;
         }
-        fetch(url.toString()).then((response) => response.text()).then((text) => ApiClient.parseResponse(text, resolve, reject)).catch(reject);
+        ApiClient.fetchWithTimeout(url.toString()).then((response) => ApiClient.parseResponse(response.text, resolve, reject)).catch(reject);
       }));
     },
     requestV2Url(rawUrl, key) {
@@ -2475,23 +3645,55 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           })) {
           return;
         }
-        fetch(url.toString()).then((response) => response.text()).then((text) => ApiClient.parseResponse(text, resolve, reject)).catch(reject);
+        ApiClient.fetchWithTimeout(url.toString()).then((response) => ApiClient.parseResponse(response.text, resolve, reject)).catch(reject);
       }));
     },
     gmRequest(details) {
       const gm = Store.gmApi();
       const modernRequest = gm && (gm.xmlHttpRequest || gm.xmlhttpRequest);
+      const legacyRequest = typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null;
+      if (typeof modernRequest !== 'function' && !legacyRequest) return false;
+      let settled = false;
+      let handle;
+      let deadline;
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        if (deadline && typeof deadline.cancel === 'function') deadline.cancel();
+        if (typeof callback === 'function') callback(value);
+      };
+      const wrapped = Object.assign({}, details, {
+        onload: (value) => finish(details.onload, value),
+        onerror: (value) => finish(details.onerror || details.ontimeout, value),
+        onabort: (value) => finish(details.onabort || details.onerror || details.ontimeout, value),
+        ontimeout: (value) => finish(details.ontimeout || details.onerror, value)
+      });
+      const watch = (request) => {
+        handle = request;
+        // Some managers expose a promise in addition to callbacks. Either may
+        // arrive first; a rejected promise must not leave the sync unresolved.
+        if (request && typeof request.then === 'function') request.then(wrapped.onload, wrapped.onerror);
+        // Do not rely solely on the extension's timeout callback. In particular,
+        // fetch-backed manager requests may ignore details.timeout entirely.
+        if (settled) return;
+        deadline = Utils.sleep(details.timeout || 20000);
+        deadline.then(() => {
+          if (settled) return;
+          wrapped.ontimeout({ error: 'Request deadline exceeded' });
+          try { if (handle && typeof handle.abort === 'function') handle.abort(); } catch (error) {}
+        });
+      };
       try {
         if (typeof modernRequest === 'function') {
-          modernRequest.call(gm, details);
+          watch(modernRequest.call(gm, wrapped));
           return true;
         }
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] GM.xmlHttpRequest failed.', error);
       }
       try {
-        if (typeof GM_xmlhttpRequest === 'function') {
-          GM_xmlhttpRequest(details);
+        if (legacyRequest) {
+          watch(legacyRequest(wrapped));
           return true;
         }
       } catch (error) {
@@ -2514,6 +3716,29 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       } catch (error) {
         return '';
       }
+    },
+    userLogNextLink(data) {
+      const link = ApiClient.safeNextLink(data);
+      if (!link) return '';
+      const url = new URL(link);
+      const metadataNanostamp = String(data && data._metadata && data._metadata.nanostamp || '').trim();
+      if (!url.searchParams.get('nanostamp') && /^\d+$/.test(metadataNanostamp)) url.searchParams.set('nanostamp', metadataNanostamp);
+      return url.toString();
+    },
+    userLogCursor(url) {
+      const toRaw = String(url && url.searchParams && url.searchParams.get('to') || '').trim();
+      const nanostamp = String(url && url.searchParams && url.searchParams.get('nanostamp') || '').trim();
+      if (!/^\d+$/.test(toRaw) || (nanostamp && !/^\d+$/.test(nanostamp))) return null;
+      const to = Number(toRaw);
+      if (!Number.isSafeInteger(to) || to < 0) return null;
+      return { to, nanostamp };
+    },
+    userLogCursorAdvances(previous, next) {
+      if (!previous || !next) return false;
+      if (next.to < previous.to) return true;
+      // Torn can keep the same second while advancing through 100+ logs by
+      // changing its nanosecond cursor. Exact URL repetition is checked too.
+      return next.to === previous.to && !!next.nanostamp && next.nanostamp !== previous.nanostamp;
     },
     userLog(targetUserId, key, params) {
       const target = String(targetUserId || '').trim();
@@ -2550,9 +3775,15 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return ApiClient.companyV2('news', key, params);
     },
     companyLog(logId, key, params) {
-      const id = Utils.int(logId, 0);
-      if (!id) return Promise.reject(new Error('A Torn company log ID is required.'));
-      return ApiClient.requestV2('user/log', key, Object.assign({ log: id, limit: 100 }, params || {}));
+      const raw = String(logId === undefined || logId === null ? '' : logId).trim();
+      if (!/^\d+(?:,\d+)*$/.test(raw)) return Promise.reject(new Error('A Torn company log ID is required.'));
+      return ApiClient.requestV2('user/log', key, Object.assign({ log: raw, limit: 100 }, params || {}));
+    },
+    forumPosts(threadId, key, params) {
+      const id = String(threadId || '').trim();
+      if (!/^\d+$/.test(id)) return Promise.reject(new Error('A Torn forum thread ID is required.'));
+      if (params && params.nextUrl) return ApiClient.requestV2Url(params.nextUrl, key);
+      return ApiClient.requestV2(`forum/${encodeURIComponent(id)}/posts`, key, Object.assign({ striptags: 'true', sort: 'DESC', limit: 20 }, params || {}));
     },
     postJson(rawUrl, payload, timeout) {
       let url;
@@ -2584,11 +3815,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           })) {
           return;
         }
-        fetch(url.toString(), {
+        ApiClient.fetchWithTimeout(url.toString(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body
-        }).then((response) => response.json()).then(resolve).catch(() => reject(new Error('Pythagoras API request failed.')));
+        }, timeout || 20000).then((response) => JSON.parse(response.text)).then(resolve, reject);
       });
     }
   };
@@ -2792,13 +4023,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return rows.sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at));
     },
     wageHistoryWithChange(person, previousWage, nextWage, changedAt) {
-      const at = Utils.dateInput(changedAt || Utils.todayInput()) || Utils.todayInput();
+      const value = changedAt || Utils.nowIso();
+      const timestamp = Utils.dateTimestamp(value);
+      const at = /^\d{4}-\d{2}-\d{2}$/.test(String(value)) || !timestamp
+        ? Utils.dateInput(value) : new Date(timestamp * 1000).toISOString();
       const rows = Array.isArray(person && person.wageHistory) ? Utils.clone(person.wageHistory) : [];
       const previous = Utils.num(previousWage, 0);
       const next = Utils.num(nextWage, 0);
-      const existing = rows.find((row) => String(row.at) === at && Utils.num(row.previousWage, 0) === previous && Utils.num(row.newWage, 0) === next);
-      if (existing) return rows.sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at));
+      const existing = rows.find((row) => (String(row.at) === at || (String(row.at).length === 10 && row.at === Utils.dateInput(at))) && Utils.num(row.previousWage, 0) === previous && Utils.num(row.newWage, 0) === next);
+      if (existing) {
+        existing.at = at; // Re-sync upgrades legacy date-only entries in place.
+        return rows.sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at));
+      }
       rows.push({ at, previousWage: previous, newWage: next });
+      return rows.sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at));
+    },
+    hireHistoryWithJoin(person, changedAt, id) {
+      const timestamp = Utils.dateTimestamp(changedAt);
+      const rows = Utils.clone(person && person.hireHistory || []);
+      if (timestamp && !rows.some((row) => Utils.dateTimestamp(row.at) === timestamp)) {
+        rows.push({ at: new Date(timestamp * 1000).toISOString(), id: String(id || '') });
+      }
       return rows.sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at));
     },
     identityMaps(state) {
@@ -2912,7 +4157,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const next = Company.mergePeople(current, past);
       if (past && past.leftAt && !next.previousLeftAt) next.previousLeftAt = past.leftAt;
       const pastLeft = past && !Company.hasStaleLeftDate(past) ? (past.leftAt || past.endedAt || past.leftDate || past.leftTimestamp || '') : '';
-      if (Company.shouldBePastStaff(past) && pastLeft) {
+      const currentObserved = Utils.dateTimestamp(current && current.currentRosterObservedAt);
+      const currentStarted = Utils.dateTimestamp(Company.employmentStart(current));
+      const pastLeftTimestamp = Utils.dateTimestamp(pastLeft);
+      const currentRosterIsNewer = !!(pastLeftTimestamp && ((currentObserved && currentObserved > pastLeftTimestamp) || (currentStarted && currentStarted > pastLeftTimestamp)));
+      if (Company.shouldBePastStaff(past) && pastLeft && !currentRosterIsNewer) {
         next.leftAt = pastLeft;
         next.endedAt = next.endedAt || pastLeft;
         next.exitType = past.exitType || 'left';
@@ -3000,6 +4249,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     timelineSaysPast(state, person) {
       const event = Company.latestEmploymentEvent(state, person);
+      if (event && Utils.dateTimestamp(person && person.currentRosterObservedAt) > Utils.int(event.timestamp, 0)) return null;
       return event && ['left', 'fired'].includes(String(event.type || '').toLowerCase()) ? event : null;
     },
     applyTimelineDepartures(state) {
@@ -3037,14 +4287,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Company.applyTimelineDepartures(state);
     },
     effectiveness(employee) {
-      const raw = employee && employee.effectiveness && typeof employee.effectiveness === 'object' ? employee.effectiveness : {};
+      const source = employee && typeof employee === 'object' ? employee : {};
+      const raw = source.effectiveness && typeof source.effectiveness === 'object' ? source.effectiveness : {};
       const details = {};
-      Object.entries(raw).forEach(([key, value]) => {
-        if (key === 'total') return;
+      const nested = raw.details && typeof raw.details === 'object' && !Array.isArray(raw.details) ? raw.details : {};
+      Object.entries(Object.assign({}, raw, nested)).forEach(([key, value]) => {
+        if (key === 'total' || key === 'details') return;
         const number = Utils.num(value, null);
         if (Number.isFinite(number)) details[key] = number;
       });
-      const total = Utils.num(raw.total || employee.effectiveness_total || employee.efficiency || employee.employee_efficiency, 0);
+      const total = Utils.num(raw.total ?? source.effectiveness_total ?? source.efficiency ?? source.employee_efficiency, 0);
       return { total, details };
     },
     employeeRows(rawEmployees) {
@@ -3111,6 +4363,65 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         merged.set(Company.personKey(next), next);
       });
       return Array.from(merged.values()).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    },
+    reconcileEmployeeRoster(state, employees, options) {
+      const opts = options || {};
+      const observedAt = String(opts.observedAt || Utils.nowIso());
+      const source = String(opts.source || 'Torn API employee sync');
+      const incoming = Company.dedupePeople(employees || []);
+      const previousCurrent = Company.dedupePeople(state.staff.current || []);
+      const previousPool = Company.dedupePeople(previousCurrent.concat(state.company.profile.employees || []));
+      const byId = new Map();
+      const byName = new Map();
+      previousPool.forEach((person) => {
+        const keys = Company.identityKeys(person);
+        keys.ids.forEach((id) => byId.set(id, person));
+        keys.names.forEach((name) => byName.set(name, person));
+      });
+      const active = incoming.map((employee) => {
+        const keys = Company.identityKeys(employee);
+        let previous = null;
+        keys.ids.forEach((id) => { if (!previous && byId.has(id)) previous = byId.get(id); });
+        keys.names.forEach((name) => { if (!previous && byName.has(name)) previous = byName.get(name); });
+        const merged = Company.mergeStaff(previous ? [previous] : [], [employee])[0] || employee;
+        return Company.clearStaleLeftDate(Object.assign({}, merged, {
+          status: 'current',
+          leftAt: '',
+          endedAt: '',
+          leftDate: '',
+          leftTimestamp: '',
+          exitType: ['left', 'fired', 'terminated'].includes(String(merged.exitType || '').toLowerCase()) ? '' : merged.exitType,
+          currentRosterObservedAt: observedAt,
+          source: employee.source || source
+        }));
+      });
+      const activeIds = new Set();
+      const activeNames = new Set();
+      active.forEach((person) => {
+        const keys = Company.identityKeys(person);
+        keys.ids.forEach((id) => activeIds.add(id));
+        keys.names.forEach((name) => activeNames.add(name));
+      });
+      const isActive = (person) => {
+        const keys = Company.identityKeys(person);
+        return Array.from(keys.ids).some((id) => activeIds.has(id)) || Array.from(keys.names).some((name) => activeNames.has(name));
+      };
+      const retired = previousCurrent.filter((person) => !isActive(person)).map((person) => {
+        const departure = Company.timelineSaysPast(state, person);
+        const leftAt = departure && Utils.int(departure.timestamp, 0) || person.leftAt || person.endedAt || observedAt;
+        return Object.assign({}, person, {
+          status: 'past',
+          exitType: departure && departure.type || person.exitType || 'left',
+          leftAt,
+          endedAt: person.endedAt || leftAt,
+          source: `${source} roster reconciliation`
+        });
+      });
+      state.staff.current = active;
+      state.staff.past = Company.dedupePeople((state.staff.past || []).concat(retired));
+      state.company.profile.employees = active.slice();
+      Company.dedupeStaff(state);
+      return { current: state.staff.current, retired };
     },
     hasTrainerRole(rows) {
       return (rows || []).some((person) => String(person && person.role || '').toLowerCase().includes('trainer'));
@@ -3256,10 +4567,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           cost,
           rrp: Utils.num(item.rrp, 0),
           price: Utils.num(item.price, 0),
-          inStock: Utils.num(item.in_stock || item.inStock, 0),
-          onOrder: Utils.num(item.on_order || item.onOrder, 0),
-          soldAmount: Utils.num(item.sold_amount || item.soldAmount, 0),
-          soldWorth: Utils.num(item.sold_worth || item.soldWorth, 0),
+          inStock: Utils.num(item.in_stock ?? item.inStock, 0),
+          onOrder: Utils.num(item.on_order ?? item.onOrder, 0),
+          soldAmount: Utils.num(item.sold_amount ?? item.soldAmount, 0),
+          soldWorth: Utils.num(item.sold_worth ?? item.soldWorth, 0),
           capacity: Utils.num(previous.capacity || item.capacity || item.max_stock || item.maxStock || defaultCapacity, 0),
           needsStock: cost > 0 ? Boolean(Object.prototype.hasOwnProperty.call(saved, 'needsStock') ? saved.needsStock : previous.needsStock) : false,
           warningPercent: Object.prototype.hasOwnProperty.call(saved, 'warningPercent') ? saved.warningPercent : previous.warningPercent || 10,
@@ -3272,6 +4583,23 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     isRestockableStock(item) {
       return Utils.num(item && item.cost, 0) > 0;
+    },
+    restockCosts(state) {
+      const byDate = new Map();
+      const companyId = state.settings.companyId || state.company.profile.id;
+      Store.normaliseStockOrders(state.company.stockOrders, companyId).forEach((order) => {
+        const date = Utils.tctCompanyDayKey(order.timestamp * 1000);
+        byDate.set(date, (byDate.get(date) || 0) + order.cost);
+      });
+      return { byDate, coverage: Store.normaliseStockOrderSync(state.company.stockOrderSync).coverage };
+    },
+    restockCostOn(date, costs) {
+      const end = Utils.dateTimestamp(`${date}T18:10:00Z`);
+      const start = end - 86400;
+      return {
+        restockCost: costs.byDate.get(date) || 0,
+        restockCostKnown: costs.coverage.some((range) => range.from <= start && range.to >= end - 1)
+      };
     },
     stockDemand(item) {
       const soldAmount = Utils.num(item && item.soldAmount, 0);
@@ -3421,9 +4749,119 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         if (!match) return;
         if (match.id) entry.playerId = String(match.id);
         if (match.name) entry.playerName = match.name;
+        const matchedMerits = Utils.clamp(Utils.int(
+          match.merits ?? match.effectiveness_merits ?? (match.effectiveness && match.effectiveness.merits),
+          0
+        ), 0, 10);
+        // The current API training_orders table predates the merits field. Fill
+        // missing/zero legacy rows from the matched current or past staff card.
+        if (matchedMerits > 0 && Utils.int(entry.merits, 0) === 0) {
+          entry.merits = matchedMerits;
+          entry.meritsSource = 'staff-card';
+        }
       });
     },
+    importFingerprint(entry) {
+      if (!entry || typeof entry !== 'object') return '';
+      const date = Utils.dateInput(entry.entryDate || entry.createdAt || entry.sourceLogTimestamp);
+      const playerId = String(entry.playerId || entry.userId || '').trim();
+      const player = playerId ? `id:${playerId}` : `name:${Company.nameKey(entry.playerName || entry.name)}`;
+      const payment = Math.max(0, Math.round(Utils.num(entry.payment, 0)));
+      if (!date || !player.replace(/^(?:id|name):/, '') || !payment) return '';
+      return `${date}|${player}|${payment}`;
+    },
+    reconcileImportedEvents(state, candidates) {
+      if (!state || !Array.isArray(state.ledger)) return { added: 0, removed: 0, tagged: 0 };
+      const initial = Store.dedupeLedgerEventRows(state.ledger);
+      state.ledger = initial.rows;
+      let removed = initial.removed;
+      let tagged = 0;
+      const uniqueCandidates = new Map();
+      (Array.isArray(candidates) ? candidates : []).forEach((candidate) => {
+        const eventId = Store.ledgerSourceEventId(candidate);
+        if (Store.isTrainingOrderDismissed(state, eventId)) return;
+        const fingerprint = Ledger.importFingerprint(candidate);
+        if (eventId && fingerprint && !uniqueCandidates.has(eventId)) uniqueCandidates.set(eventId, Object.assign({}, candidate, { sourceEventId: eventId }));
+      });
+      const existingByEvent = new Map();
+      state.ledger.forEach((entry) => {
+        const eventId = Store.ledgerSourceEventId(entry);
+        if (eventId && !existingByEvent.has(eventId)) existingByEvent.set(eventId, entry);
+      });
+      const groups = new Map();
+      uniqueCandidates.forEach((candidate, eventId) => {
+        const fingerprint = Ledger.importFingerprint(candidate);
+        const existing = existingByEvent.get(eventId);
+        if (existing && Ledger.importFingerprint(existing) !== fingerprint) return;
+        if (!groups.has(fingerprint)) groups.set(fingerprint, []);
+        groups.get(fingerprint).push(candidate);
+      });
+      const removedRows = new Set();
+      const additions = [];
+      groups.forEach((eventRows, fingerprint) => {
+        const events = eventRows.slice().sort((a, b) => Utils.int(a.sourceLogTimestamp, 0) - Utils.int(b.sourceLogTimestamp, 0)
+          || Store.ledgerSourceEventId(a).localeCompare(Store.ledgerSourceEventId(b)));
+        const ledgerRows = state.ledger
+          .filter((entry) => !removedRows.has(entry) && !Store.ledgerIsManual(entry) && Ledger.importFingerprint(entry) === fingerprint)
+          .sort(Store.compareLedgerCanonical);
+        const targets = ledgerRows.slice(0, events.length);
+        events.forEach((candidate, index) => {
+          const eventId = Store.ledgerSourceEventId(candidate);
+          const target = targets[index];
+          if (!target) {
+            additions.push(Object.assign({}, candidate, {
+              sourceEventId: eventId,
+              sourceLogId: `log4810:${eventId}`,
+              sourceLogKey: `log4810:${eventId}`
+            }));
+            return;
+          }
+          let merged = target;
+          ledgerRows.forEach((row) => {
+            if (row === target || targets.includes(row) || Store.ledgerSourceEventId(row) !== eventId || removedRows.has(row)) return;
+            merged = Store.mergeLedgerEventPair(merged, row, eventId);
+            removedRows.add(row);
+            removed += 1;
+          });
+          const oldEventId = Store.ledgerSourceEventId(target);
+          const oldKey = Store.ledgerSourceKey(target);
+          const instructionOverride = Store.trainingOrderInstructionOverride(state, target, eventId);
+          const instructionValue = (key, fallback) => instructionOverride && Object.prototype.hasOwnProperty.call(instructionOverride, key)
+            ? instructionOverride[key]
+            : fallback;
+          Object.assign(target, merged, {
+            source: 'log_import',
+            sourceKind: 'log_import',
+            sourceEventId: eventId,
+            sourceLogId: `log4810:${eventId}`,
+            sourceLogKey: `log4810:${eventId}`,
+            sourceLogTimestamp: Utils.int(candidate.sourceLogTimestamp, Utils.int(target.sourceLogTimestamp, 0)),
+            sourceLogText: candidate.sourceLogText || target.sourceLogText || '',
+            totalTrains: candidate.sourceExplicitTrainCount ? candidate.totalTrains : merged.totalTrains,
+            sourceExplicitTrainCount: candidate.sourceExplicitTrainCount || target.sourceExplicitTrainCount || false,
+            comment: instructionValue('comment', candidate.comment || target.comment || ''),
+            primaryStat: instructionValue('primaryStat', candidate.primaryStat || target.primaryStat || ''),
+            secondaryStat: instructionValue('secondaryStat', candidate.secondaryStat || target.secondaryStat || ''),
+            requestedPosition: instructionValue('requestedPosition', candidate.requestedPosition || target.requestedPosition || '')
+          });
+          if (oldEventId !== eventId || oldKey !== `log4810:${eventId}`) tagged += 1;
+          existingByEvent.set(eventId, target);
+        });
+        ledgerRows.slice(events.length).forEach((row) => {
+          if (removedRows.has(row)) return;
+          if (!Store.ledgerSourceEventId(row) && Store.ledgerSourceKind(row) !== 'log_import') return;
+          removedRows.add(row);
+          removed += 1;
+        });
+      });
+      state.ledger = state.ledger.filter((entry) => !removedRows.has(entry)).concat(additions);
+      const finalRows = Store.dedupeLedgerEventRows(state.ledger);
+      state.ledger = finalRows.rows;
+      removed += finalRows.removed;
+      return { added: additions.length, removed, tagged };
+    },
     prepare(state) {
+      if (state && Array.isArray(state.ledger)) state.ledger = Store.dedupeLedgerEventRows(state.ledger).rows;
       Ledger.ensureOrderIds(state);
       Ledger.bindPlayerIds(state);
       (state && state.ledger || []).forEach((entry) => {
@@ -3440,6 +4878,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const entryDate = Utils.dateInput(form.entryDate ? form.entryDate.value : '') || Utils.todayInput();
       const createdAt = new Date(`${entryDate}T12:00:00`).toISOString();
       const payment = Utils.num(form.payment ? form.payment.value : 0, 0);
+      const usedTrains = Math.max(0, Utils.int(form.usedTrains ? form.usedTrains.value : 0, 0));
       const entry = {
         id: Utils.id('train'),
         orderId: state ? Ledger.nextOrderId(state) : '',
@@ -3450,12 +4889,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         payment,
         pricePerTrain: Utils.num(form.pricePerTrain.value, settings.trainingPrice),
         totalTrains: Math.max(0, Utils.int(form.totalTrains.value, 0)),
-        usedTrains: Math.max(0, Utils.int(form.usedTrains ? form.usedTrains.value : 0, 0)),
+        usedTrains,
+        manualUsedTrains: usedTrains,
         merits: Utils.clamp(Utils.int(form.merits.value, 0), 0, 10),
         manualDiscount: Utils.percent(form.manualDiscount.value, 0),
         applyDiscount: !form.applyDiscount || form.applyDiscount.checked,
         paid: form.paid && form.paid.checked,
         done: form.done && form.done.checked,
+        comment: String(form.comment ? form.comment.value : '').trim().slice(0, 500),
+        primaryStat: String(form.primaryStat ? form.primaryStat.value : '').trim().toLowerCase(),
+        secondaryStat: String(form.secondaryStat ? form.secondaryStat.value : '').trim().toLowerCase(),
+        requestedPosition: String(form.requestedPosition ? form.requestedPosition.value : '').trim().slice(0, 120),
+        source: 'manual',
+        sourceKind: 'manual',
         createdAt,
         updatedAt: Utils.nowIso()
       };
@@ -3534,6 +4980,28 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         done: Boolean(entry.done) || rawRemaining <= 0
       };
     },
+    previewText(entry, settings) {
+      const totals = Ledger.totals(entry, settings);
+      const effective = totals.totalTrains ? Math.round(totals.finalCost / totals.totalTrains) : totals.price;
+      const saved = Math.max(0, totals.baseCost - totals.finalCost);
+      const parts = [
+        `Final cost: ${Utils.money(totals.finalCost)} (${totals.totalDiscount}% discount)`,
+        `discount saves ${Utils.money(saved)}`,
+        `effective ${Utils.money(effective)} / train`,
+        `${totals.remaining} remaining`
+      ];
+      if (totals.payment > 0 && totals.balance > 0) {
+        parts.push(`${Utils.money(totals.balance)} customer credit`);
+        const next = Ledger.totals(Object.assign({}, entry, { totalTrains: totals.totalTrains + 1, done: false }), settings);
+        const shortfall = Math.max(0, next.finalCost - totals.payment);
+        if (shortfall > 0) parts.push(`next full train needs ${Utils.money(shortfall)} more`);
+      } else if (totals.payment > 0 && totals.balance < 0) {
+        parts.push(`${Utils.money(Math.abs(totals.balance))} still due`);
+      } else if (totals.payment > 0) {
+        parts.push('paid exactly');
+      }
+      return parts.join(', ');
+    },
     summary(entries, settings) {
       return entries.reduce((sum, entry) => {
         const totals = Ledger.totals(entry, settings);
@@ -3559,26 +5027,79 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Company.dedupeStaff(state);
       Company.removeDirectorsFromStaff(state);
       const identityMaps = Company.identityMaps(state);
-      const countByIdentity = logs.reduce((map, row) => {
-        const identity = Company.resolveIdentity(row, state, identityMaps);
-        map.set(identity, (map.get(identity) || 0) + Utils.int(row.count, 0));
-        return map;
-      }, new Map());
-      state.ledger.slice().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).forEach((entry) => {
+      const allocations = [];
+      const ordersByIdentity = new Map();
+      state.ledger.slice().sort((a, b) => {
+        const first = Utils.int(a.sourceLogTimestamp, 0) || Utils.dateTimestamp(a.createdAt || a.entryDate);
+        const second = Utils.int(b.sourceLogTimestamp, 0) || Utils.dateTimestamp(b.createdAt || b.entryDate);
+        return first - second || Store.compareLedgerCanonical(a, b);
+      }).forEach((entry) => {
         const identity = Company.resolveIdentity({ id: entry.playerId, name: entry.playerName }, state, identityMaps);
-        const logged = countByIdentity.get(identity) || 0;
-        if (!logged) return;
         const totalTrains = Math.max(0, Utils.int(entry.totalTrains, 0));
         const existingUsed = Utils.clamp(Utils.int(entry.usedTrains, 0), 0, totalTrains);
-        let remaining = logged;
-        const covered = Math.min(existingUsed, remaining);
-        remaining -= covered;
-        const allocated = Math.min(totalTrains - existingUsed, remaining);
-        entry.usedTrains = existingUsed + allocated;
+        const imported = Boolean(Store.ledgerSourceEventId(entry)) || Store.ledgerSourceKind(entry) === 'log_import';
+        const hasManualFloor = entry.manualUsedTrains !== undefined && entry.manualUsedTrains !== null && entry.manualUsedTrains !== '';
+        const manualUsed = Utils.clamp(hasManualFloor ? Utils.int(entry.manualUsedTrains, 0) : (imported ? 0 : existingUsed), 0, totalTrains);
+        const orderTimestamp = Utils.int(entry.sourceLogTimestamp, 0)
+          || Utils.dateTimestamp(entry.createdAt || (entry.entryDate ? `${entry.entryDate}T00:00:00` : ''));
+        const allocation = { entry, identity, totalTrains, existingUsed, manualUsed, orderTimestamp, logAllocated: 0, imported };
+        allocations.push(allocation);
+        if (!ordersByIdentity.has(identity)) ordersByIdentity.set(identity, []);
+        ordersByIdentity.get(identity).push(allocation);
+      });
+
+      const logUnits = [];
+      logs.forEach((row) => {
+        const exactEvents = Array.isArray(row.exactEvents) ? row.exactEvents.filter(Boolean) : [];
+        if (!exactEvents.length) {
+          logUnits.push(row);
+          return;
+        }
+        exactEvents.forEach((event) => logUnits.push(Object.assign({}, row, {
+          timestamp: Utils.int(event.timestamp, 0) || Utils.int(row.timestamp, 0),
+          userId: String(event.userId || row.userId || ''),
+          playerName: event.playerName || row.playerName || '',
+          count: Math.max(1, Utils.int(event.count, 1))
+        })));
+      });
+      const identitiesWithLogs = new Set();
+      logUnits.sort((a, b) => {
+        const first = Utils.int(a.timestamp, 0) || Utils.dateTimestamp(a.date ? `${a.date}T23:59:59` : '');
+        const second = Utils.int(b.timestamp, 0) || Utils.dateTimestamp(b.date ? `${b.date}T23:59:59` : '');
+        return first - second || String(a.date || '').localeCompare(String(b.date || ''));
+      }).forEach((row) => {
+        const identity = Company.resolveIdentity(row, state, identityMaps);
+        let remaining = Math.max(0, Utils.int(row.count, 0));
+        if (!identity || !remaining) return;
+        identitiesWithLogs.add(identity);
+        const eventTimestamp = Utils.int(row.timestamp, 0)
+          || Utils.dateTimestamp(row.date ? `${row.date}T23:59:59` : '');
+        const orders = ordersByIdentity.get(identity) || [];
+        for (const allocation of orders) {
+          if (!remaining) break;
+          if (eventTimestamp && allocation.orderTimestamp && allocation.orderTimestamp > eventTimestamp) continue;
+          const capacity = Math.max(0, allocation.totalTrains - allocation.logAllocated);
+          if (!capacity) continue;
+          const used = Math.min(capacity, remaining);
+          allocation.logAllocated += used;
+          remaining -= used;
+        }
+      });
+
+      allocations.forEach((allocation) => {
+        if (!identitiesWithLogs.has(allocation.identity)) return;
+        const { entry, identity, totalTrains, existingUsed, manualUsed, logAllocated, imported } = allocation;
+        const nextUsed = Math.max(manualUsed, logAllocated);
+        const previousAllocated = Utils.int(entry.trainingLogAllocated, -1);
+        const previousManual = Utils.int(entry.manualUsedTrains, -1);
+        entry.usedTrains = nextUsed;
+        entry.manualUsedTrains = manualUsed;
+        entry.trainingLogAllocated = logAllocated;
+        entry.newsSyncedTrainCount = logAllocated;
         if (!entry.playerId && identity.startsWith('id:')) entry.playerId = identity.slice(3);
-        countByIdentity.set(identity, Math.max(0, remaining - allocated));
-        entry.newsSyncedTrainCount = logged;
-        entry.updatedAt = Utils.nowIso();
+        if (imported && !manualUsed && existingUsed >= totalTrains && nextUsed < totalTrains) entry.done = false;
+        if (totalTrains > 0 && nextUsed >= totalTrains) entry.done = true;
+        if (existingUsed !== nextUsed || previousAllocated !== logAllocated || previousManual !== manualUsed) entry.updatedAt = Utils.nowIso();
       });
       return logs;
     }
@@ -3592,11 +5113,29 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const detailed = state && state.company && state.company.detailed || {};
       return Utils.clamp(Utils.int(detailed.trainsAvailable, 0), 0, 20);
     },
-    queueSupply(state, referenceDate) {
+    queueSupplyInfo(state, referenceDate, observedAt) {
       const detailed = state && state.company && state.company.detailed || {};
-      const date = Utils.dateInput(referenceDate) || Utils.todayInput();
-      if (date === Utils.todayInput() && detailed.lastSynced) return Planner.availableTrains(state);
-      return Planner.dailySupply(state && state.settings || DEFAULTS.settings);
+      const now = observedAt ? new Date(observedAt) : new Date();
+      const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
+      const today = safeNow.toISOString().slice(0, 10);
+      const date = Utils.dateInput(referenceDate) || today;
+      const expected = Planner.dailySupply(state && state.settings || DEFAULTS.settings);
+      if (date !== today) return { supply: expected, status: 'planned', note: '' };
+      const resetMinutes = (18 * 60) + 10;
+      const currentMinutes = (safeNow.getUTCHours() * 60) + safeNow.getUTCMinutes();
+      if (currentMinutes < resetMinutes) {
+        return { supply: expected, status: 'upcoming-reset', note: 'Expected after 18:10 TCT' };
+      }
+      const lastSynced = detailed.lastSynced ? new Date(detailed.lastSynced) : null;
+      const liveAfterReset = lastSynced
+        && !Number.isNaN(lastSynced.getTime())
+        && lastSynced.toISOString().slice(0, 10) === today
+        && ((lastSynced.getUTCHours() * 60) + lastSynced.getUTCMinutes()) >= resetMinutes;
+      if (liveAfterReset) return { supply: Planner.availableTrains(state), status: 'live', note: 'Live available trains' };
+      return { supply: expected, status: 'awaiting-sync', note: 'Expected after 18:10 TCT; sync Business for the live count' };
+    },
+    queueSupply(state, referenceDate, observedAt) {
+      return Planner.queueSupplyInfo(state, referenceDate, observedAt).supply;
     },
     paidCapLimit(settings) {
       return Math.min(8 + (settings.trainerAssigned ? 1 : 0), Planner.dailySupply(settings));
@@ -3610,6 +5149,30 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     paidFirstEnabled(state) {
       const priority = state && state.settings && state.settings.plannerPriority || DEFAULTS.settings.plannerPriority;
       return priority.paidFirst !== false;
+    },
+    paidAllocationMode(settings, capOverride) {
+      const source = settings || DEFAULTS.settings;
+      const cap = capOverride === undefined
+        ? Utils.clamp(Utils.int(source.maxPaidTrainsPerDay, Planner.paidCapLimit(source)), 0, Planner.paidCapLimit(source))
+        : Math.max(0, Utils.int(capOverride, 0));
+      const raw = String(source.paidTrainAllocation || 'fifo').trim().toLowerCase();
+      if (raw === 'fifo' || raw === 'split') return raw;
+      const match = raw.match(/^ratio:(\d+)$/);
+      return match ? `ratio:${Utils.clamp(Utils.int(match[1], 0), 0, cap)}` : 'fifo';
+    },
+    paidAllocationOptions(settings) {
+      const cap = Utils.clamp(Utils.int(settings.maxPaidTrainsPerDay, Planner.paidCapLimit(settings)), 0, Planner.paidCapLimit(settings));
+      const splitDetail = cap % 2 === 0 ? `${cap / 2} / ${cap / 2} with 2 buyers` : 'alternate the extra train';
+      const options = [
+        { value: 'fifo', label: 'FIFO (finish the oldest order first)' },
+        { value: 'split', label: `Split equally (${splitDetail})` }
+      ];
+      for (let oldest = Math.max(0, cap - 1); oldest >= 0; oldest -= 1) {
+        const next = cap - oldest;
+        if (oldest === next) continue;
+        options.push({ value: `ratio:${oldest}`, label: `Oldest buyer ${oldest} / next buyer ${next}` });
+      }
+      return options;
     },
     trainingHoldDays() {
       return 3;
@@ -3688,6 +5251,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     slotEligibility(slot, state, referenceDate, context) {
       const person = Planner.resolveRosterPerson({ id: slot && slot.playerId, name: slot && slot.playerName }, state, context);
+      if (!person) {
+        return {
+          person: null,
+          eligible: false,
+          holdDays: Planner.trainingHoldDays(),
+          hireDate: '',
+          eligibleOn: '',
+          tenureDays: null,
+          remainingDays: 0,
+          reason: 'The buyer is not linked to the current employee roster.'
+        };
+      }
       return Object.assign({ person }, Planner.trainingEligibility(person, state, referenceDate));
     },
     nextPaid(queue, state, referenceDate, context) {
@@ -3698,6 +5273,75 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return queue.splice(index, 1)[0];
       }
       return null;
+    },
+    paidBuyerKey(slot) {
+      const playerId = String(slot && slot.playerId || '').trim();
+      if (playerId) return `id:${playerId}`;
+      const playerName = Company.nameKey(slot && slot.playerName || '');
+      if (playerName) return `name:${playerName}`;
+      return `entry:${String(slot && slot.entryId || '').trim()}`;
+    },
+    eligiblePaidBuyers(queue, state, referenceDate, context) {
+      const buyers = [];
+      const seen = new Set();
+      (Array.isArray(queue) ? queue : []).forEach((slot) => {
+        if (!Planner.slotEligibility(slot, state, referenceDate, context).eligible) return;
+        const buyer = Planner.paidBuyerKey(slot);
+        if (!buyer || seen.has(buyer)) return;
+        seen.add(buyer);
+        buyers.push(buyer);
+      });
+      return buyers;
+    },
+    nextPaidForBuyer(queue, buyer, state, referenceDate, context) {
+      if (!Array.isArray(queue) || !queue.length) return null;
+      for (let index = 0; index < queue.length; index += 1) {
+        const slot = queue[index];
+        if (Planner.paidBuyerKey(slot) !== buyer) continue;
+        if (!Planner.slotEligibility(slot, state, referenceDate, context).eligible) continue;
+        return queue.splice(index, 1)[0];
+      }
+      return null;
+    },
+    takePaidSlots(queue, count, state, referenceDate, context, dayIndex) {
+      const limit = Math.max(0, Utils.int(count, 0));
+      const mode = Planner.paidAllocationMode(state && state.settings || DEFAULTS.settings, limit);
+      const selected = [];
+      const takeFor = (buyer, amount) => {
+        for (let index = 0; index < Math.max(0, amount); index += 1) {
+          const slot = Planner.nextPaidForBuyer(queue, buyer, state, referenceDate, context);
+          if (!slot) break;
+          selected.push(slot);
+        }
+      };
+      if (mode === 'split') {
+        let buyers = Planner.eligiblePaidBuyers(queue, state, referenceDate, context);
+        if (buyers.length) {
+          const offset = Math.max(0, Utils.int(dayIndex, 0)) % buyers.length;
+          buyers = buyers.slice(offset).concat(buyers.slice(0, offset));
+        }
+        while (selected.length < limit && buyers.length) {
+          let progress = false;
+          buyers.forEach((buyer) => {
+            if (selected.length >= limit) return;
+            const before = selected.length;
+            takeFor(buyer, 1);
+            if (selected.length > before) progress = true;
+          });
+          if (!progress) break;
+        }
+      } else if (mode.startsWith('ratio:')) {
+        const buyers = Planner.eligiblePaidBuyers(queue, state, referenceDate, context);
+        const oldestCount = Utils.clamp(Utils.int(mode.split(':')[1], 0), 0, limit);
+        if (buyers.length) takeFor(buyers[0], oldestCount);
+        if (buyers.length > 1) takeFor(buyers[1], limit - oldestCount);
+      }
+      while (selected.length < limit) {
+        const slot = Planner.nextPaid(queue, state, referenceDate, context);
+        if (!slot) break;
+        selected.push(slot);
+      }
+      return selected;
     },
     holdCount(state, referenceDate) {
       return Planner.currentRosterContext(state).roster.reduce((sum, person) => {
@@ -3901,7 +5545,13 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         .forEach((entry) => {
           const remaining = Ledger.totals(entry, settings).remaining;
           for (let index = 0; index < remaining; index += 1) {
-            slots.push({ entryId: entry.id, playerId: entry.playerId || '', playerName: entry.playerName || 'Unnamed player', type });
+            slots.push({
+              entryId: entry.id,
+              playerId: entry.playerId || '',
+              playerName: entry.playerName || 'Unnamed player',
+              requestedPosition: String(entry.requestedPosition || '').trim(),
+              type
+            });
           }
         });
       return slots;
@@ -3924,11 +5574,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const identity = Company.resolveIdentity({ id: entry.playerId, name: entry.playerName }, state, identityMaps);
         ledgerUsedByIdentity.set(identity, (ledgerUsedByIdentity.get(identity) || 0) + Ledger.totals(entry, state.settings).usedTrains);
       });
+      const paidIdentities = new Set();
+      (state.ledger || []).forEach((entry) => {
+        const totals = Ledger.totals(entry, state.settings);
+        if (entry.contractType !== 'paid' || !totals.paid || totals.done || totals.remaining <= 0) return;
+        paidIdentities.add(Company.resolveIdentity({ id: entry.playerId, name: entry.playerName }, state, identityMaps));
+      });
       const roster = Planner.sponsoredPeople(state)
+        .filter((person) => !paidIdentities.has(Company.resolveIdentity(person, state, identityMaps)))
         .map((person) => {
           const identity = Company.resolveIdentity(person, state, identityMaps);
           const str = Math.max(Utils.int(loggedByIdentity.get(identity), 0), Utils.int(ledgerUsedByIdentity.get(identity), 0));
-          const risk = riskAware ? Planner.trainingRisk(person, state, opts.referenceDate) : { penalty: 0, level: 0, summary: '' };
+          const risk = riskAware ? Planner.trainingRisk(person, state, opts.referenceDate) : { penalty: 0, level: 0, blocked: false, summary: '' };
           const need = Planner.trainingNeed(person, state);
           const assignedNeed = Planner.assignedRoleNeed(person, state);
           return {
@@ -3947,8 +5604,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             assignedRequiredTotal: assignedNeed.requiredTotal,
             assignedUnder: assignedNeed.under,
             priorityMode,
+            riskAware,
             riskPenalty: risk.penalty,
             riskLevel: risk.level,
+            riskBlocked: risk.blocked,
             riskSummary: risk.summary
           };
         })
@@ -4009,6 +5668,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const span = Math.floor((base.getTime() - start.getTime()) / 86400000) + 1;
       return Math.max(1, span);
     },
+    sponsoredRiskMode(state) {
+      const priority = (state && state.settings && state.settings.plannerPriority) || DEFAULTS.settings.plannerPriority;
+      return String(priority.riskMode || '').trim().toLowerCase() === 'balance' ? 'balance' : 'fixed';
+    },
     trainingRisk(person, state, referenceValue) {
       const settings = (state && state.settings && state.settings.notifications) || DEFAULTS.settings.notifications;
       const plannerPriority = (state && state.settings && state.settings.plannerPriority) || DEFAULTS.settings.plannerPriority;
@@ -4022,30 +5685,76 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const inactivityDays = typeof UI !== 'undefined' && UI.personInactiveDays ? UI.personInactiveDays(person) : Utils.int(person && person.inactiveDays, 0);
       const reviewDays = Planner.inactivityReviewDays(referenceValue || Utils.todayInput());
       const recentInactiveDays = Math.min(inactivityDays, reviewDays);
+      const mode = Planner.sponsoredRiskMode(state);
+      if (mode === 'balance') {
+        const effectiveness = typeof UI !== 'undefined' && UI.personEffectiveness
+          ? UI.personEffectiveness(person || {})
+          : Company.effectiveness(person || {});
+        const details = effectiveness && effectiveness.details && typeof effectiveness.details === 'object' ? effectiveness.details : {};
+        const hasOwn = (key) => Object.prototype.hasOwnProperty.call(details, key) && Number.isFinite(Utils.num(details[key], null));
+        const meritFallbackKnown = person && person.merits !== undefined && person.merits !== null && person.merits !== '';
+        const addictionFallbackKnown = person && (person.addiction !== undefined || person.addiction_penalty !== undefined);
+        const meritsKnown = hasOwn('merits') || meritFallbackKnown;
+        const addictionKnown = !addictionEnabled || hasOwn('addiction') || addictionFallbackKnown;
+        const inactivityKnown = !inactivityEnabled || hasOwn('inactivity');
+        const merits = Math.max(0, Utils.num(hasOwn('merits') ? details.merits : (person && person.merits), 0));
+        const addictionImpact = addictionEnabled
+          ? -Math.abs(Utils.num(hasOwn('addiction') ? details.addiction : addiction, 0))
+          : 0;
+        const inactivityImpact = inactivityEnabled ? -Math.abs(Utils.num(details.inactivity, 0)) : 0;
+        const score = Math.round((merits + addictionImpact + inactivityImpact) * 100) / 100;
+        const missing = [];
+        if (!meritsKnown) missing.push('merits');
+        if (!addictionKnown) missing.push('addiction impact');
+        if (!inactivityKnown) missing.push('inactivity impact');
+        const blocked = !!missing.length || score <= 0;
+        return {
+          mode,
+          penalty: blocked ? 1 : 0,
+          level: blocked ? (score < 0 ? 2 : 1) : 0,
+          blocked,
+          score,
+          merits,
+          addictionImpact,
+          inactivityImpact,
+          recentInactiveDays,
+          reviewDays,
+          summary: missing.length
+            ? `merit balance unavailable: missing ${missing.join(', ')}`
+            : `merit balance ${merits} + (${addictionImpact}) + (${inactivityImpact}) = ${score}`
+        };
+      }
       let penalty = 0;
       let level = 0;
+      let blocked = false;
       const reasons = [];
       if (addictionEnabled && addiction > addictionThreshold) {
+        blocked = true;
         penalty += addictionWeight;
         level = Math.max(level, 2);
         reasons.push(`addiction ${addiction}`);
       } else if (addictionEnabled && addiction >= addictionThreshold) {
+        blocked = true;
         penalty += 0.5 * addictionWeight;
         level = Math.max(level, 1);
         reasons.push(`addiction ${addiction}`);
       }
       if (inactivityEnabled && recentInactiveDays > inactivityThreshold) {
+        blocked = true;
         penalty += inactivityWeight;
         level = Math.max(level, 2);
         reasons.push(`inactive ${recentInactiveDays}d`);
       } else if (inactivityEnabled && recentInactiveDays >= inactivityThreshold) {
+        blocked = true;
         penalty += 0.5 * inactivityWeight;
         level = Math.max(level, 1);
         reasons.push(`inactive ${recentInactiveDays}d`);
       }
       return {
+        mode,
         penalty,
         level,
+        blocked,
         recentInactiveDays,
         reviewDays,
         summary: reasons.join(', ')
@@ -4053,31 +5762,59 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     sponsoredRiskSummary(state, referenceValue) {
       return Planner.sponsoredRoster(state, { riskAware: true, referenceDate: referenceValue }).reduce((sum, row) => {
-        if (Utils.num(row.riskPenalty, 0) <= 0) return sum;
+        if (!row.riskBlocked) return sum;
         sum.total += 1;
         if (Utils.int(row.riskLevel, 0) >= 2) sum.danger += 1;
         else sum.warn += 1;
         return sum;
-      }, { total: 0, warn: 0, danger: 0, reviewDays: Planner.inactivityReviewDays(referenceValue || Utils.todayInput()) });
+      }, { mode: Planner.sponsoredRiskMode(state), total: 0, warn: 0, danger: 0, reviewDays: Planner.inactivityReviewDays(referenceValue || Utils.todayInput()) });
+    },
+    sponsoredAvailability(state, referenceValue) {
+      const rows = Planner.sponsoredRoster(state, { riskAware: true, referenceDate: referenceValue });
+      return rows.reduce((summary, row) => {
+        const eligibility = Planner.trainingEligibility(row.personRef || row, state, referenceValue);
+        if (!eligibility.eligible) summary.held += 1;
+        else if (row.riskBlocked) {
+          summary.blocked += 1;
+          if (row.riskSummary) summary.reasons.push(`${row.playerName}: ${row.riskSummary}`);
+        } else summary.eligible += 1;
+        return summary;
+      }, { mode: Planner.sponsoredRiskMode(state), total: rows.length, eligible: 0, blocked: 0, held: 0, reasons: [] });
     },
     nextSponsored(roster, state, referenceDate) {
       const total = Array.isArray(roster) ? roster.length : 0;
       if (!total) return null;
-      roster.sort(Planner.compareSponsored);
-      const start = 0;
-      let row = null;
-      let rowIndex = -1;
-      for (let offset = 0; offset < total; offset += 1) {
-        const index = (start + offset) % total;
-        const candidate = roster[index];
-        if (!candidate) continue;
-        if (!Planner.trainingEligibility(candidate.personRef || candidate, state, referenceDate).eligible) continue;
-        row = candidate;
-        rowIndex = index;
-        break;
+      const dayKey = Utils.dateInput(referenceDate) || Utils.todayInput();
+      const eligible = roster.filter((candidate) => {
+        if (!candidate || !Planner.trainingEligibility(candidate.personRef || candidate, state, referenceDate).eligible) return false;
+        const risk = candidate.riskAware
+          ? Planner.trainingRisk(candidate.personRef || candidate, state, referenceDate)
+          : { penalty: 0, level: 0, blocked: false, summary: '' };
+        candidate.riskPenalty = risk.penalty;
+        candidate.riskLevel = risk.level;
+        candidate.riskBlocked = risk.blocked;
+        candidate.riskSummary = risk.summary;
+        return !risk.blocked;
+      });
+      if (!eligible.length) return null;
+      const dailyCount = (candidate) => Utils.int(candidate && candidate.dailySponsoredCounts && candidate.dailySponsoredCounts[dayKey], 0);
+      const leastToday = Math.min.apply(null, eligible.map(dailyCount));
+      const pool = eligible.filter((candidate) => dailyCount(candidate) === leastToday);
+      if (leastToday > 0) {
+        pool.sort((a, b) => {
+          const totalA = Utils.num(a && a.statTotal, 0);
+          const totalB = Utils.num(b && b.statTotal, 0);
+          const knownA = totalA > 0 ? totalA : Number.MAX_SAFE_INTEGER;
+          const knownB = totalB > 0 ? totalB : Number.MAX_SAFE_INTEGER;
+          return knownA - knownB || Planner.compareSponsored(a, b);
+        });
+      } else {
+        pool.sort(Planner.compareSponsored);
       }
+      const row = pool[0] || null;
       if (!row) return null;
-      roster.cursor = (rowIndex + 1) % total;
+      row.dailySponsoredCounts = row.dailySponsoredCounts || {};
+      row.dailySponsoredCounts[dayKey] = dailyCount(row) + 1;
       row.virtualStr += 1;
       return {
         identity: row.identity,
@@ -4092,6 +5829,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         assignedGap: row.assignedGap,
         assignedUnder: row.assignedUnder,
         statNeedSummary: row.statNeedSummary,
+        dailySponsoredCount: row.dailySponsoredCounts[dayKey],
         riskPenalty: row.riskPenalty,
         riskLevel: row.riskLevel,
         riskSummary: row.riskSummary
@@ -4118,15 +5856,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const days = [];
       for (let dayIndex = 0; dayIndex < daysToPlan; dayIndex += 1) {
         const dayDate = Utils.addDays(startDate, dayIndex);
-        const supply = Planner.queueSupply(state, dayDate);
+        const supplyInfo = Planner.queueSupplyInfo(state, dayDate);
+        const supply = supplyInfo.supply;
+        const sponsoredAvailability = mode === 'auto' ? Planner.sponsoredAvailability(state, dayDate) : null;
         const slots = [];
         const suggestions = [];
         const fillPaid = () => {
-          while (slots.length < Math.min(paidLimit, supply) && paidQueue.length) {
-            const next = Planner.nextPaid(paidQueue, state, dayDate, rosterContext);
-            if (!next) break;
-            slots.push(next);
-          }
+          const room = Math.max(0, Math.min(paidLimit, supply) - slots.length);
+          Planner.takePaidSlots(paidQueue, room, state, dayDate, rosterContext, dayIndex).forEach((slot) => slots.push(slot));
         };
         const fillSponsored = () => {
           while (slots.length < supply && sponsoredQueue.length) {
@@ -4144,7 +5881,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           fillSponsored();
           fillPaid();
         }
-        days.push({ date: dayDate, supply, mode, slots, suggestions });
+        days.push({ date: dayDate, supply, supplyStatus: supplyInfo.status, supplyNote: supplyInfo.note, sponsoredAvailability, mode, slots, suggestions });
       }
       state.planner.generatedAt = Utils.nowIso();
       state.planner.days = days;
@@ -4204,6 +5941,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         { type: 'director', regex: /([^.,]+?) (?:is now|became|has become|was made|has been made) (?:the )?(?:new )?director/i },
         { type: 'director', regex: /director (?:changed|transferred).*?to ([^.,]+)/i },
         { type: 'director', regex: /([^.,]+?) started (?:the )?.+? company/i, preferMatch: true },
+        { type: 'training', regex: /(.+?)\s+(?:received|was given)\s+\d+\s+trains?\s+by\s+(?:the\s+)?director/i, roleSubject: true, preferMatch: true },
         { type: 'training', regex: /([^.,]+?) has been trained/i },
         { type: 'withdraw', regex: /([^.,]+) has withdrawn/i },
         { type: 'deposit', regex: /([^.,]+) has deposited/i },
@@ -4423,7 +6161,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           userId: actionUser || targetId,
           companyId: actionCompany,
           playerName: person.name || actionUser || targetId,
-          position: person.role || '',
+          position: Timeline.logTrainingPosition(rowData),
+          positionSource: Timeline.logTrainingPosition(rowData) ? 'log' : 'unknown',
           count: 1,
           statsReceived: Timeline.workingStats(rowData.working_stats_received),
           title: details.title || 'Company train send'
@@ -4436,7 +6175,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           companyId: actionCompany,
           title: details.title || 'Company application accept send'
         };
-        if (logId === 6265) return {
+        if (logId === 6265 && Utils.num(rowData.previous_wage, null) !== null && Utils.num(rowData.new_wage, null) !== null) return {
           type: 'wage_change',
           id: String(item.id || id),
           timestamp,
@@ -4459,7 +6198,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return null;
       }).filter(Boolean).sort((a, b) => a.timestamp - b.timestamp);
     },
-    trainingRowsFromStaffActions(actions, person) {
+    logTrainingPosition(data) {
+      const value = data && (data.position || data.position_name || data.role || data.role_name || data.job_position);
+      const position = Timeline.cleanRoleText(value && typeof value === 'object' ? value.name || value.title || value.label : value);
+      return position && !/^\d+$/.test(position) ? position : '';
+    },
+    trainingRowsFromStaffActions(actions, person, state) {
       const byKey = new Map();
       (actions || []).filter((action) => action.type === 'training').forEach((action) => {
         const date = Utils.dayKey(action.timestamp);
@@ -4473,7 +6217,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           userId: action.userId || person.id || '',
           playerName: person.name || action.playerName || action.userId || '',
           aliases: Company.aliasList(person, action.playerName),
-          position: action.position || person.role || 'Employee',
+          position: action.position || 'Employee',
           count: 0,
           exactCount: 0,
           eventIds: [],
@@ -4492,7 +6236,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           timestamp: Utils.int(action.timestamp, 0),
           userId: String(action.userId || person.id || '').trim(),
           playerName: person.name || action.playerName || action.userId || '',
-          position: action.position || person.role || 'Employee',
+          position: action.position || 'Employee',
+          positionSource: action.positionSource || (action.position ? 'log' : 'unknown'),
           count: actionCount
         });
         row.statsReceived.man += Utils.num(action.statsReceived && action.statsReceived.man, 0);
@@ -4500,7 +6245,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         row.statsReceived.end += Utils.num(action.statsReceived && action.statsReceived.end, 0);
         byKey.set(key, row);
       });
-      return Array.from(byKey.values()).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.playerName).localeCompare(String(b.playerName)));
+      const rows = Array.from(byKey.values()).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.playerName).localeCompare(String(b.playerName)));
+      return state ? Timeline.repairTrainingPositions(rows, state) : rows;
     },
     companyTrainingRowsFromUserLog(data, state) {
       const people = Company.dedupePeople([]
@@ -4512,10 +6258,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const person = peopleById.get(String(action.userId || '').trim()) || {};
         return Object.assign({}, action, {
           playerName: person.name || action.playerName || action.userId || '',
-          position: person.role || action.position || 'Employee'
+          position: action.position || '',
+          positionSource: action.positionSource || 'unknown'
         });
       });
-      return Timeline.trainingRowsFromStaffActions(actions, {});
+      return Timeline.trainingRowsFromStaffActions(actions, {}, state);
     },
     trainingNewsForPerson(person, state) {
       const id = String(person && person.id || '').trim();
@@ -4881,13 +6628,34 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return rows;
     },
     reclassify(events) {
-      return Timeline.dedupeEvents(events.map((event) => Object.assign({}, event, Timeline.parseEvent({
+      return Timeline.dedupeEvents(events.map(Timeline.reclassifyEvent));
+    },
+    reclassifyEvent(event) {
+      Timeline.parsedEventCache = Timeline.parsedEventCache || new WeakMap();
+      const input = {
         id: event.id,
-        sourceEventId: event.sourceEventId || event.tornEventId || event.apiEventId || event.newsId || event.news_id || '',
+        sourceEventId: event.sourceEventId || event.tornEventId || event.apiEventId || event.newsId || event.news_id || event.id || '',
         text: event.text || event.plainText || '',
         timestamp: event.timestamp || 0,
         action: event.action || event.type || ''
-      }))));
+      };
+      const signature = JSON.stringify(input);
+      const previous = Timeline.parsedEventCache.get(event);
+      const parsed = previous && previous.signature === signature ? previous.parsed : Timeline.parseEvent(input);
+      const cached = { signature, parsed };
+      const result = Object.assign({}, event, parsed);
+      Timeline.parsedEventCache.set(event, cached);
+      Timeline.parsedEventCache.set(result, cached);
+      return result;
+    },
+    async reclassifyAsync(events) {
+      const parsed = [];
+      for (let offset = 0; offset < events.length; offset += 100) {
+        await Utils.yieldTask();
+        parsed.push(...events.slice(offset, offset + 100).map(Timeline.reclassifyEvent));
+      }
+      // Reconcile the complete set once, including duplicates across batch boundaries.
+      return Timeline.dedupeEvents(parsed);
     },
     trainingLogsFromEvents(events, state) {
       const byKey = new Map();
@@ -4906,8 +6674,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const person = (userId && staffById.get(userId)) || staffByName.get(Company.nameKey(name)) || {};
         if (userId && person && person.id) person.aliases = Company.aliasList(person, name);
         const identity = userId || person.id ? `id:${userId || person.id}` : Company.personKey({ name });
-        const position = event.position || person.role || 'Employee';
+        const position = event.position || 'Employee';
         const key = `${date}:${identity}`;
+        const embeddedExactEvents = Array.isArray(event.exactEvents) ? event.exactEvents.filter(Boolean) : [];
+        const exact = event.exactTraining === true || event.source === 'user_log' || Utils.int(event.exactCount, 0) > 0 || embeddedExactEvents.length > 0 || /^user-log:/i.test(Timeline.sourceEventId(event));
+        const eventCount = Math.max(1, Utils.int(event.trainCount, 1));
         const row = byKey.get(key) || {
           id: key,
           date,
@@ -4918,17 +6689,100 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           position,
           contractType: '',
           count: 0,
+          newsCount: 0,
+          exactCount: 0,
+          exactEvents: [],
+          source: '',
           eventIds: []
         };
         if (userId && !row.userId) row.userId = userId;
         if (person.name) row.playerName = person.name;
         row.timestamp = Math.max(row.timestamp || 0, event.timestamp || 0);
         row.position = row.position || position;
-        row.count += Math.max(1, Utils.int(event.trainCount, 1));
+        if (exact) {
+          const exactEvents = embeddedExactEvents.length ? embeddedExactEvents : [{
+            id: String(Timeline.sourceEventId(event) || event.id || '').replace(/^user-log:/i, ''),
+            timestamp: Utils.int(event.timestamp, 0),
+            userId: userId || person.id || '',
+            playerName: person.name || name,
+            position,
+            positionSource: event.positionSource || (exact ? 'unknown' : 'company_news'),
+            positionNewsId: event.positionNewsId || '',
+            count: eventCount
+          }];
+          row.exactEvents.push(...exactEvents.map((item) => Object.assign({}, item)));
+          row.exactCount += embeddedExactEvents.length
+            ? embeddedExactEvents.reduce((sum, item) => sum + Math.max(1, Utils.int(item.count, 1)), 0)
+            : Math.max(eventCount, Utils.int(event.exactCount, 0));
+          row.source = row.newsCount ? 'mixed' : 'user_log';
+        } else {
+          row.newsCount += eventCount;
+          if (row.exactCount) row.source = 'mixed';
+        }
+        row.count = row.exactCount || row.newsCount;
         row.eventIds.push(event.id);
         byKey.set(key, row);
       });
-      return Array.from(byKey.values()).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.playerName).localeCompare(String(b.playerName)));
+      return Array.from(byKey.values()).map((row) => {
+        const exactEvents = new Map();
+        (row.exactEvents || []).forEach((event, index) => {
+          const id = String(event && event.id || '').trim();
+          const key = id ? `id:${id}` : `event:${Utils.int(event && event.timestamp, 0)}:${String(event && event.userId || '')}:${index}`;
+          exactEvents.set(key, event);
+        });
+        row.exactEvents = Array.from(exactEvents.values()).sort((a, b) => Utils.int(a.timestamp, 0) - Utils.int(b.timestamp, 0));
+        row.exactCount = row.exactEvents.length
+          ? row.exactEvents.reduce((sum, event) => sum + Math.max(1, Utils.int(event.count, 1)), 0)
+          : row.exactCount;
+        row.count = row.exactCount || row.newsCount;
+        if (row.exactCount) row.source = row.newsCount ? 'mixed' : 'user_log';
+        return row;
+      }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.playerName).localeCompare(String(b.playerName)));
+    },
+    repairTrainingPositions(rows, state) {
+      const maps = Company.identityMaps(state);
+      const newsByKey = new Map();
+      (state && state.staff && state.staff.timeline || []).forEach((event) => {
+        // Synthetic exact-log copies may contain the old current-role guess.
+        // Only original company news can corroborate that historical position.
+        if (!event || Timeline.displayType(event) !== 'training' || !event.position
+          || event.exactTraining || ['user_log', 'mixed'].includes(event.source)
+          || /^user-log[:\-]/i.test(String(event.sourceEventId || event.id || ''))) return;
+        const key = Timeline.trainingAccessKey(event, state, maps);
+        if (!newsByKey.has(key)) newsByKey.set(key, []);
+        newsByKey.get(key).push(event);
+      });
+      return (rows || []).map((row) => {
+        const news = newsByKey.get(Timeline.trainingAccessKey(row, state, maps)) || [];
+        const exactEvents = (Array.isArray(row.exactEvents) ? row.exactEvents : []).map((event) => {
+          if (event.positionSource === 'log' && event.position) return Object.assign({}, event);
+          const timestamp = Utils.int(event.timestamp, 0);
+          const matches = news.map((item) => ({ item, gap: Math.abs(Utils.int(item.timestamp, 0) - timestamp) }))
+            .filter((item) => timestamp && item.gap <= 2).sort((a,b) => a.gap - b.gap);
+          const closest = matches.length ? matches.filter((item) => item.gap === matches[0].gap) : [];
+          const positions = new Set(closest.map(({item}) => Company.nameKey(item.position)));
+          if (positions.size === 1) return Object.assign({}, event, {
+            position: closest[0].item.position,
+            positionSource: 'company_news',
+            positionNewsId: Timeline.sourceEventId(closest[0].item) || closest[0].item.id || ''
+          });
+          // Evidence retained by a newer client survives a partial news window.
+          if (event.positionSource === 'company_news' && event.position) return Object.assign({}, event);
+          return Object.assign({}, event, { position: 'Employee', positionSource: 'unknown', positionNewsId: '' });
+        });
+        const positions = Array.from(new Set(exactEvents.map((event) => event.position).filter(Boolean)));
+        // Legacy aggregate-only rows are usable only when the complete day's
+        // news corroborates a single role, not the employee's current profile.
+        const newsPositions = Array.from(new Set(news.map((event) => event.position)));
+        const covered = news.reduce((sum,event) => sum + Store.trainingEventCount(event, {raw:true}),0) >= Math.max(1,Utils.int(row.exactCount || row.count,1));
+        const position = positions.length ? (positions.length === 1 ? positions[0] : 'Multiple positions')
+          : (newsPositions.length === 1 && covered ? newsPositions[0]
+            : (['log','company_news'].includes(row.positionSource) ? row.position : 'Employee'));
+        return Object.assign({}, row, { position, exactEvents,
+          positionSource: positions.length ? (exactEvents.every((event) => event.positionSource !== 'unknown') ? 'historical' : 'unknown')
+            : (newsPositions.length === 1 && covered ? 'company_news' : row.positionSource || 'unknown')
+        });
+      });
     },
     mergeTrainingRows(rows, state) {
       const byKey = new Map();
@@ -4953,6 +6807,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           const eventKey = eventId
             ? `id:${eventId}`
             : `event:${Utils.int(event.timestamp, 0)}:${String(event.userId || '')}:${Utils.int(event.count, 1)}:${index}`;
+          const previousEvent = exactEvents.get(eventKey);
+          const strength = (item) => item && item.positionSource === 'log' ? 2 : (item && item.positionSource === 'company_news' ? 1 : 0);
+          if (strength(previousEvent) > strength(event)) return;
           exactEvents.set(eventKey, Object.assign({}, event));
         });
         const next = Object.assign({}, previous, {
@@ -4976,7 +6833,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         }
         byKey.set(key, next);
       });
-      return Array.from(byKey.values()).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.playerName).localeCompare(String(b.playerName)));
+      return Timeline.repairTrainingPositions(Array.from(byKey.values()), state).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.playerName).localeCompare(String(b.playerName)));
     },
     eventMatchesPerson(event, person) {
       if (!event || !person) return false;
@@ -5179,12 +7036,65 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const identity = Company.resolveIdentity(subject || {}, state, identityMaps);
       return identity ? `${date}:${identity}` : '';
     },
+    eventsFromExactTrainingRow(row) {
+      if (!row) return [];
+      const exactCount = Math.max(0, Utils.int(row.exactCount, 0) || Utils.int(row.count, 0));
+      if (!exactCount) return [];
+      const exactEvents = [];
+      const seen = new Set();
+      (Array.isArray(row.exactEvents) ? row.exactEvents : []).forEach((event) => {
+        if (!event) return;
+        const eventId = String(event.id || '').trim();
+        const dedupeKey = eventId || `${Utils.int(event.timestamp, 0)}:${String(event.userId || '')}:${exactEvents.length}`;
+        if (seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
+        exactEvents.push(event);
+      });
+      const exactEventCount = exactEvents.reduce((sum, event) => sum + Math.max(1, Utils.int(event.count, 1)), 0);
+      if (exactEvents.length && exactEventCount === exactCount) {
+        return exactEvents.map((event, index) => {
+          const eventId = String(event.id || `${row.date || 'training'}:${row.userId || ''}:${index + 1}`);
+          return {
+            id: `user-log:${eventId}`,
+            sourceEventId: `user-log:${eventId}`,
+            timestamp: Utils.int(event.timestamp, 0) || Utils.int(row.timestamp, 0),
+            type: 'training',
+            category: 'training',
+            userId: String(event.userId || row.userId || ''),
+            playerName: event.playerName || row.playerName || '',
+            position: event.position || row.position || 'Employee',
+            positionSource: event.positionSource || 'unknown',
+            positionNewsId: event.positionNewsId || '',
+            trainCount: Math.max(1, Utils.int(event.count, 1)),
+            source: 'user_log',
+            exactTraining: true,
+            createdAt: Utils.nowIso()
+          };
+        });
+      }
+      const summaryId = String(row.id || `${row.date || 'training'}:${row.userId || ''}`).replace(/[^a-z0-9:_-]+/gi, '-');
+      return [{
+        id: `user-log-summary:${summaryId}`,
+        sourceEventId: `user-log-summary:${summaryId}`,
+        timestamp: Utils.int(row.timestamp, 0) || Utils.dateTimestamp(`${row.date}T12:00:00`),
+        type: 'training',
+        category: 'training',
+        userId: String(row.userId || ''),
+        playerName: row.playerName || '',
+        position: row.position || 'Employee',
+        positionSource: row.positionSource || 'unknown',
+        trainCount: exactCount,
+        source: 'user_log',
+        exactTraining: true,
+        createdAt: Utils.nowIso()
+      }];
+    },
     accessEvents(events, state) {
       const storedEvents = Array.isArray(events) ? events : [];
       if (!state || !state.staff) return storedEvents;
       const identityMaps = Company.identityMaps(state);
       const exactByKey = new Map();
-      (Array.isArray(state.trainingLog) ? state.trainingLog : []).forEach((row) => {
+      Timeline.repairTrainingPositions(Array.isArray(state.trainingLog) ? state.trainingLog : [], state).forEach((row) => {
         if (!row || !['user_log', 'mixed'].includes(String(row.source || ''))) return;
         const exactCount = Math.max(0, Utils.int(row.exactCount, 0) || Utils.int(row.count, 0));
         const key = Timeline.trainingAccessKey(row, state, identityMaps);
@@ -5198,58 +7108,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         if (Timeline.displayType(event) !== 'training') return true;
         return !exactByKey.has(Timeline.trainingAccessKey(event, state, identityMaps));
       });
-      exactByKey.forEach(({ row, exactCount }, key) => {
-        const exactEvents = [];
-        const seen = new Set();
-        (Array.isArray(row.exactEvents) ? row.exactEvents : []).forEach((event) => {
-          if (!event) return;
-          const eventId = String(event.id || '').trim();
-          const dedupeKey = eventId || `${Utils.int(event.timestamp, 0)}:${String(event.userId || '')}:${exactEvents.length}`;
-          if (seen.has(dedupeKey)) return;
-          seen.add(dedupeKey);
-          exactEvents.push(event);
-        });
-        const exactEventCount = exactEvents.reduce((sum, event) => sum + Math.max(1, Utils.int(event.count, 1)), 0);
-        if (exactEvents.length && exactEventCount === exactCount) {
-          exactEvents.forEach((event, index) => {
-            const eventId = String(event.id || `${key}:${index + 1}`);
-            reconciled.push({
-              id: `user-log:${eventId}`,
-              sourceEventId: `user-log:${eventId}`,
-              timestamp: Utils.int(event.timestamp, 0) || Utils.int(row.timestamp, 0),
-              type: 'training',
-              category: 'training',
-              userId: String(event.userId || row.userId || ''),
-              playerName: event.playerName || row.playerName || '',
-              position: event.position || row.position || 'Employee',
-              trainCount: Math.max(1, Utils.int(event.count, 1)),
-              source: 'user_log',
-              exactTraining: true,
-              createdAt: Utils.nowIso()
-            });
-          });
-          return;
-        }
-        const summaryId = String(row.id || key).replace(/[^a-z0-9:_-]+/gi, '-');
-        reconciled.push({
-          id: `user-log-summary:${summaryId}`,
-          sourceEventId: `user-log-summary:${summaryId}`,
-          timestamp: Utils.int(row.timestamp, 0) || Utils.dateTimestamp(`${row.date}T12:00:00`),
-          type: 'training',
-          category: 'training',
-          userId: String(row.userId || ''),
-          playerName: row.playerName || '',
-          position: row.position || 'Employee',
-          trainCount: exactCount,
-          source: 'user_log',
-          exactTraining: true,
-          createdAt: Utils.nowIso()
-        });
-      });
+      exactByKey.forEach(({ row }) => reconciled.push(...Timeline.eventsFromExactTrainingRow(row)));
       return reconciled.sort((a, b) => Utils.int(b.timestamp, 0) - Utils.int(a.timestamp, 0));
     },
     analyticsFromEvents(events, state) {
-      events = Timeline.dedupeEvents(Timeline.accessEvents(events || [], state));
+      // Training reconciliation is unrelated to income reports and can expand thousands of rows.
+      events = Timeline.dedupeEvents((events || []).filter((event) => Store.isDailyReportLike(event)));
       const daily = new Map();
       const dailyReports = new Map();
       events.filter((event) => Store.isDailyReportLike(event)).forEach((event) => {
@@ -5345,14 +7209,165 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     }
   };
 
+  // PE wage_roi_mixin and company_goal_tracker calculations, adapted to CIS records.
+  const CompanyInsights = {
+    staff(state) {
+      return Company.staffEmployees(Company.dedupePeople(state.staff.current || []), state.company.profile.directorId || '');
+    },
+    roleFit(person, requirements) {
+      const required = ['man', 'int', 'end'].map(key => Math.max(0, Utils.num(requirements && requirements[key], 0)));
+      const total = required.reduce((sum, value) => sum + value, 0);
+      if (!total) return 1;
+      const stats = [person.man ?? person.manual, person.int ?? person.intelligence, person.end ?? person.endurance];
+      return required.reduce((sum, value, index) => sum + Math.min(value, Math.max(0, Utils.num(stats[index], 0))), 0) / total;
+    },
+    roi(person, ledger, requirements, settings) {
+      const id = String(person.id || '');
+      const trainingValue = (ledger || []).reduce((sum, entry) => {
+        if (!id || String(entry.playerId || entry.staff_id || entry.employee_id || '') !== id) return sum;
+        const value = entry.final_cost ?? entry.finalCost ?? Ledger.totals(entry, settings).finalCost;
+        return sum + Math.max(0, Utils.num(value, 0));
+      }, 0);
+      const wage = Math.max(0, Utils.num(person.wage, 0));
+      const effectiveness = Utils.num(person.effectiveness && typeof person.effectiveness === 'object' ? person.effectiveness.total : person.effectiveness, Utils.num(person.efficiency, 0));
+      const fit = CompanyInsights.roleFit(person, requirements);
+      const score = wage + trainingValue > 0 ? Math.round(effectiveness * fit / (wage + trainingValue) * 10000 * 100) / 100 : 0;
+      let priority = effectiveness < 40 ? 1 : effectiveness < 60 ? 2 : effectiveness < 75 ? 3 : 5;
+      if (score < 50) priority = Math.min(priority, 2);
+      else if (score < 100) priority = Math.min(priority, 3);
+      if (Utils.num(person.addiction, 0)) priority = 1;
+      if (Utils.int(person.days ?? person.days_in_company ?? person.days_active, 0) > 90 && effectiveness < 70) priority = Math.min(priority, 2);
+      return { id, name: person.name || id, role: person.role || 'Unknown', wage, effectiveness, trainingValue, fit, score, priority,
+        requirementsKnown: ['man', 'int', 'end'].some(key => Utils.num(requirements && requirements[key], 0) > 0) };
+    },
+    normaliseGoals(raw) {
+      const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      const mix = source.target_staff_mix && typeof source.target_staff_mix === 'object' && !Array.isArray(source.target_staff_mix) ? source.target_staff_mix : {};
+      return { target_rating: Utils.clamp(Utils.int(source.target_rating, 0), 0, 10),
+        target_weekly_profit: Math.max(0, Utils.num(source.target_weekly_profit, 0)),
+        target_staff_mix: Object.fromEntries(Object.entries(mix).filter(([role]) => role.trim()).map(([role, count]) => [role.trim(), Math.max(0, Utils.int(count, 0))])) };
+    },
+    goalsKey(state) {
+      const userId = String(state.settings.userId || '');
+      const companyId = String(state.settings.companyId || state.company.profile.id || '');
+      return userId && companyId ? `${userId}:${companyId}` : '';
+    },
+    goals(state) {
+      const all = state.settings.companyGoalsByIdentity || {};
+      return CompanyInsights.normaliseGoals(all[CompanyInsights.goalsKey(state)]);
+    },
+    saveGoals(state, raw) {
+      const key = CompanyInsights.goalsKey(state);
+      if (!key) throw new Error('Sync your company profile before saving company goals.');
+      state.settings.companyGoalsByIdentity = Object.assign({}, state.settings.companyGoalsByIdentity || {}, { [key]: CompanyInsights.normaliseGoals(raw) });
+    },
+    goalProgress(state, balanceRows) {
+      const goals = CompanyInsights.goals(state);
+      const staff = CompanyInsights.staff(state);
+      const counts = new Map();
+      staff.forEach(person => {
+        const role = String(person.role || 'Unknown').trim();
+        const key = role.toLowerCase();
+        const existing = counts.get(key) || { role, current: 0, target: null };
+        existing.current += 1;
+        counts.set(key, existing);
+      });
+      Object.entries(goals.target_staff_mix).forEach(([role, target]) => {
+        const key = role.toLowerCase();
+        counts.set(key, Object.assign(counts.get(key) || { role, current: 0 }, { target }));
+      });
+      // PE selects the latest seven records. CIS uses seven calendar days and
+      // exposes gaps so a partial or stale period cannot appear to meet a goal.
+      const reports = (balanceRows || []).filter(row => row.hasReport && /^\d{4}-\d{2}-\d{2}$/.test(row.date)).sort((a, b) => b.date.localeCompare(a.date));
+      const end = reports.length ? reports[0].date : '';
+      const start = end ? new Date(Date.parse(`${end}T00:00:00Z`) - 6 * 86400000).toISOString().slice(0, 10) : '';
+      const period = (balanceRows || []).filter(row => start && row.date >= start && row.date <= end);
+      const days = new Set(period.filter(row => row.hasReport).map(row => row.date)).size;
+      const profit = period.reduce((sum, row) => sum + (row.hasReport ? Utils.num(row.profit, 0) : -Utils.num(row.restockCost, 0)), 0);
+      const rating = Utils.num(state.company.profile.rating, 0);
+      return { goals, rating, staffCount: staff.length, roles: Array.from(counts.values()).sort((a, b) => a.role.localeCompare(b.role)),
+        start, end, days, profit, complete: days === 7,
+        costsKnown: period.filter(row => row.hasReport).every(row => row.wagesKnown !== false && row.profit !== null && row.adBudgetKnown === true && row.restockCostKnown === true),
+        ratingPercent: goals.target_rating ? Math.min(100, Math.max(0, rating / goals.target_rating * 100)) : 0,
+        profitPercent: goals.target_weekly_profit ? Math.min(100, Math.max(0, profit / goals.target_weekly_profit * 100)) : 0 };
+    }
+  };
+
   const Wages = {
-    estimate(employee, settings) {
+    statKeys: ['man', 'int', 'end'],
+    roleRequirements(employee, settings, requirements) {
+      if (requirements && typeof requirements === 'object') return requirements;
+      const roleKey = Planner.roleKey(employee && employee.role);
+      return settings && settings.wageRoleRequirements && settings.wageRoleRequirements[roleKey]
+        ? settings.wageRoleRequirements[roleKey]
+        : {};
+    },
+    knownRoleStatKeys(employee, settings) {
+      const roleKey = Planner.roleKey(employee && employee.role);
+      const typeId = String(settings && settings.companyTypeId || '').trim();
+      const typeName = String(settings && settings.companyTypeName || '').toLowerCase();
+      if (typeId !== '30' && !typeName.includes('mechanic shop')) return [];
+      if (['technician', 'apprentice-technician', 'cleaner'].includes(roleKey)) return ['man', 'end'];
+      if (['manager', 'receptionist', 'trainer'].includes(roleKey)) return ['int', 'end'];
+      return [];
+    },
+    effectiveStatKeys(employee, settings, requirements) {
+      const req = Wages.roleRequirements(employee, settings, requirements);
+      const configured = Wages.statKeys.filter((key) => Utils.num(req[key], 0) > 0);
+      if (configured.length === 2) return configured;
+      const known = Wages.knownRoleStatKeys(employee, settings);
+      if (known.length === 2) return known;
+      if (configured.length > 2) {
+        return configured.slice().sort((a, b) => Utils.num(req[b], 0) - Utils.num(req[a], 0) || Wages.statKeys.indexOf(a) - Wages.statKeys.indexOf(b)).slice(0, 2);
+      }
+      return configured.length ? configured : Wages.statKeys.slice();
+    },
+    trainingStatKeys(employee, settings, requirements) {
+      // Wage calculations only need the two participating stats. Training
+      // instructions also need their ordered 50-point / 25-point priority.
+      const req = Wages.roleRequirements(employee, settings, requirements);
+      const configured = Wages.statKeys
+        .filter((key) => Utils.num(req[key], 0) > 0)
+        .sort((a, b) => Utils.num(req[b], 0) - Utils.num(req[a], 0) || Wages.statKeys.indexOf(a) - Wages.statKeys.indexOf(b));
+      if (configured.length >= 2) return configured.slice(0, 2);
+      const roleKey = Planner.roleKey(employee && employee.role);
+      const typeId = String(settings && settings.companyTypeId || '').trim();
+      const typeName = String(settings && settings.companyTypeName || '').toLowerCase();
+      if (typeId === '30' || typeName.includes('mechanic shop')) {
+        const mechanicShopOrder = {
+          technician: ['man', 'end'],
+          'apprentice-technician': ['man', 'end'],
+          cleaner: ['man', 'end'],
+          manager: ['end', 'int'],
+          receptionist: ['end', 'int'],
+          trainer: ['int', 'end']
+        };
+        if (mechanicShopOrder[roleKey]) return mechanicShopOrder[roleKey].slice();
+      }
+      const known = Wages.knownRoleStatKeys(employee, settings);
+      return known.length === 2 ? known.slice() : [];
+    },
+    weightedStats(employee, settings, requirements) {
       const wage = settings.wage;
-      const stats = Utils.num(employee.man, 0) * Utils.num(wage.manWeight, 1) + Utils.num(employee.int, 0) * Utils.num(wage.intWeight, 1) + Utils.num(employee.end, 0) * Utils.num(wage.endWeight, 1);
+      const effectiveStatKeys = Wages.effectiveStatKeys(employee, settings, requirements);
+      const weights = { man: 'manWeight', int: 'intWeight', end: 'endWeight' };
+      const contributions = effectiveStatKeys.reduce((next, key) => {
+        next[key] = Utils.num(employee && employee[key], 0) * Utils.num(wage[weights[key]], 1);
+        return next;
+      }, {});
+      return {
+        effectiveStatKeys,
+        contributions,
+        total: effectiveStatKeys.reduce((sum, key) => sum + Utils.num(contributions[key], 0), 0)
+      };
+    },
+    estimate(employee, settings, requirements) {
+      const wage = settings.wage;
+      const stats = Wages.weightedStats(employee, settings, requirements).total;
       let value = Utils.num(wage.baseWage, 0) + stats * Utils.num(wage.statCashRate, 1);
       value *= 1 + (Utils.int(employee.merits, 0) * Utils.percent(wage.meritBonusPercent, 0) / 100);
       if (Utils.num(employee.addiction, 0) > 0) value *= 1 - (Utils.percent(wage.addictionPenaltyPercent, 0) / 100);
-      if (Utils.int(employee.inactiveDays, 0) >= Utils.int(wage.inactiveDaysThreshold, 3)) value *= 1 - (Utils.percent(wage.inactivityPenaltyPercent, 0) / 100);
+      if (Utils.num(employee.inactiveDays, 0) >= Utils.num(wage.inactiveDaysThreshold, 3)) value *= 1 - (Utils.percent(wage.inactivityPenaltyPercent, 0) / 100);
       return Math.max(0, Math.round(value));
     },
     matchingRows(person, state) {
@@ -5401,24 +7416,24 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (actualRow) merged.wage = Utils.num(actualRow.wage, 0);
       return merged;
     },
-    breakdownForEmployee(employee, settings) {
+    breakdownForEmployee(employee, settings, requirements) {
       const wage = settings.wage;
-      const man = Utils.num(employee && employee.man, 0);
-      const int = Utils.num(employee && employee.int, 0);
-      const end = Utils.num(employee && employee.end, 0);
-      const weightedStats = man * Utils.num(wage.manWeight, 1) + int * Utils.num(wage.intWeight, 1) + end * Utils.num(wage.endWeight, 1);
+      const weighted = Wages.weightedStats(employee, settings, requirements);
+      const weightedStats = weighted.total;
       const base = Utils.num(wage.baseWage, 0) + weightedStats * Utils.num(wage.statCashRate, 1);
       const meritBonus = Utils.int(employee && employee.merits, 0) * Utils.percent(wage.meritBonusPercent, 0);
       const addictionPenalty = Utils.num(employee && employee.addiction, 0) > 0 ? Utils.percent(wage.addictionPenaltyPercent, 0) : 0;
-      const inactivityPenalty = Utils.int(employee && employee.inactiveDays, 0) >= Utils.int(wage.inactiveDaysThreshold, 3) ? Utils.percent(wage.inactivityPenaltyPercent, 0) : 0;
+      const inactivityPenalty = Utils.num(employee && employee.inactiveDays, 0) >= Utils.num(wage.inactiveDaysThreshold, 3) ? Utils.percent(wage.inactivityPenaltyPercent, 0) : 0;
       return {
         employee,
         weightedStats,
+        effectiveStatKeys: weighted.effectiveStatKeys,
+        statContributions: weighted.contributions,
         base,
         meritBonus,
         addictionPenalty,
         inactivityPenalty,
-        suggested: Wages.estimate(employee, settings)
+        suggested: Wages.estimate(employee, settings, requirements)
       };
     },
     breakdown(person, state) {
@@ -5434,6 +7449,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (!breakdown) return 'No wage breakdown available.';
       const parts = [
         `Base ${Utils.money(breakdown.base)}`,
+        `Effective stats ${(breakdown.effectiveStatKeys || Wages.statKeys).map((key) => key.toUpperCase()).join(' + ')}`,
         `Weighted stats ${Math.round(Utils.num(breakdown.weightedStats, 0)).toLocaleString('en-US')}`
       ];
       if (breakdown.meritBonus) parts.push(`Merit bonus +${breakdown.meritBonus}%`);
@@ -5464,6 +7480,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         data.company.stock = Utils.clone(DEFAULTS.company.stock);
         data.company.stockSettings = {};
         data.company.stockHistory = [];
+      }
+      if (!choices.stock && !choices.balance) {
+        data.company.stockOrders = [];
+        data.company.stockOrderSync = Utils.clone(DEFAULTS.company.stockOrderSync);
       }
       if (!choices.profile) data.company.profile = Utils.clone(DEFAULTS.company.profile);
       if (!choices.details) data.company.detailed = Utils.clone(DEFAULTS.company.detailed);
@@ -5518,9 +7538,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     ledgerTable(state) {
       if (!state.ledger.length) return '<p>No training entries yet.</p>';
       Ledger.prepare(state);
-      return `<table><thead><tr><th>#</th><th>Order</th><th>Date</th><th>Player</th><th>ID</th><th>Type</th><th>Used</th><th>Remaining</th><th>Cost</th><th>Status</th></tr></thead><tbody>${state.ledger.map((entry, index) => {
+      return `<table><thead><tr><th>#</th><th>Order</th><th>Date</th><th>Player</th><th>ID</th><th>Type</th><th>Primary</th><th>Secondary</th><th>Comment</th><th>Used</th><th>Remaining</th><th>Cost</th><th>Status</th></tr></thead><tbody>${state.ledger.map((entry, index) => {
         const totals = Ledger.totals(entry, state.settings);
-        return `<tr><td>${index + 1}</td><td>${Utils.esc(entry.orderId || '')}</td><td>${Utils.esc(Utils.dateShort(entry.entryDate || entry.createdAt))}</td><td>${Utils.esc(entry.playerName)}</td><td>${Utils.esc(entry.playerId || '')}</td><td>${Utils.esc(entry.contractType)}</td><td>${totals.usedTrains}</td><td>${totals.remaining}</td><td>${Utils.money(totals.finalCost)}</td><td>${totals.paid ? 'Paid' : 'Unpaid'} / ${totals.done ? 'Done' : 'Undone'}</td></tr>`;
+        return `<tr><td>${index + 1}</td><td>${Utils.esc(entry.orderId || '')}</td><td>${Utils.esc(Utils.dateShort(entry.entryDate || entry.createdAt))}</td><td>${Utils.esc(entry.playerName)}</td><td>${Utils.esc(entry.playerId || '')}</td><td>${Utils.esc(entry.contractType)}</td><td>${Utils.esc(UI.trainingStatLabel(entry.primaryStat))}</td><td>${Utils.esc(UI.trainingStatLabel(entry.secondaryStat))}</td><td>${Utils.esc(entry.comment || '')}${entry.requestedPosition ? `<br><small>Position: ${Utils.esc(entry.requestedPosition)}</small>` : ''}</td><td>${totals.usedTrains}</td><td>${totals.remaining}</td><td>${Utils.money(totals.finalCost)}</td><td>${totals.paid ? 'Paid' : 'Unpaid'} / ${totals.done ? 'Done' : 'Undone'}</td></tr>`;
       }).join('')}</tbody></table>`;
     },
     trainingReceipt(state, entry) {
@@ -5542,6 +7562,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         ['Payment received', Utils.money(totals.payment)],
         ['Base price / train', Utils.money(totals.price)],
         ['Discount applied', entry.applyDiscount === false ? 'No' : `Yes (${totals.totalDiscount}%)`],
+        ['Primary stat', UI.trainingStatLabel(entry.primaryStat)],
+        ['Secondary stat', UI.trainingStatLabel(entry.secondaryStat)],
+        ['Requested position', entry.requestedPosition || 'Not specified'],
+        ['Comment', entry.comment || 'None'],
         ['Effective price / train', Utils.money(effectivePrice)],
         ['Training credit purchased', `${totals.totalTrains.toLocaleString()} train${totals.totalTrains === 1 ? '' : 's'}`],
         ['Given so far', `${totals.usedTrains.toLocaleString()} train${totals.usedTrains === 1 ? '' : 's'}`],
@@ -5597,7 +7621,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     stockList(state) {
       const warnings = Company.stockWarnings(state);
       if (!warnings.length) return '<p>No stock warnings.</p>';
-      return `<ul>${warnings.map((item) => `<li>${Utils.esc(item.name)}: ${Number(item.inStock || 0).toLocaleString()} in stock</li>`).join('')}</ul>`;
+      return `<ul>${warnings.map((item) => `<li>${Utils.esc(item.name)}: ${Utils.formatNumber(item.inStock)} in stock</li>`).join('')}</ul>`;
     },
     staffSummary(state, rows, title) {
       rows = rows || [];
@@ -5612,35 +7636,25 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const detailed = state.company.detailed || {};
       const stockUsed = (state.company.stock.items || []).reduce((sum, item) => sum + Utils.num(item.inStock, 0), 0);
       const slots = Utils.num(detailed.storageSpace, 0);
-      const storage = slots || stockUsed ? `${Utils.esc(detailed.storageSize || 'Storage')}: ${stockUsed.toLocaleString()} / ${slots.toLocaleString()} slots.` : '';
+      const storage = slots || stockUsed ? `${Utils.esc(detailed.storageSize || 'Storage')}: ${Utils.formatNumber(stockUsed)} / ${Utils.formatNumber(slots)} slots.` : '';
       return `<p>Funds: ${Utils.money(detailed.funds)}. Popularity: ${Utils.esc(detailed.popularity || 0)}%. Efficiency: ${Utils.esc(detailed.efficiency || 0)}%. Environment: ${Utils.esc(detailed.environment || 0)}%. ${storage} Value: ${Utils.money(detailed.value)}.</p>`;
     },
     dailyBalanceTable(state) {
-      const staff = Company.staffEmployees(state.staff.current || [], state.company.profile.directorId || state.settings.userId || '');
-      const includeWages = !state.ui || state.ui.dailyBalanceIncludeWages !== false;
-      const wages = includeWages ? staff.reduce((sum, person) => {
-        const wage = Utils.num(person.wage, 0);
-        return sum + (person.wageFromApi || wage > 0 ? wage : 0);
-      }, 0) : 0;
-      const adBudget = Utils.num(state.company.detailed.advertisingBudget, 0);
-      const rows = [];
-      (Array.isArray(state.analytics.weeks) ? state.analytics.weeks : []).forEach((week) => {
-        (week.days || []).forEach((day) => {
-          if (!day.date || !(day.customers || day.income)) return;
-          rows.push({
-            date: day.date,
-            income: Utils.num(day.income, 0),
-            customers: Utils.num(day.customers, 0),
-            wages,
-            adBudget,
-            profit: Utils.num(day.income, 0) - wages - adBudget,
-            rating: Utils.int(state.company.profile.rating || state.settings.companyStars, 0)
-          });
-        });
-      });
+      // Reports must use the same historical costs as the on-screen ledger.
+      const previousState = UI.state;
+      const previousMemo = UI.renderMemo;
+      let rows;
+      try {
+        UI.state = state;
+        UI.renderMemo = {};
+        rows = UI.dailyBalanceRows().filter((row) => row.hasReport);
+      } finally {
+        UI.state = previousState;
+        UI.renderMemo = previousMemo;
+      }
       if (!rows.length) return '<p>No balance rows yet.</p>';
       rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-      return `<table><thead><tr><th>#</th><th>Date</th><th>Income</th><th>Customers</th><th>Wages</th><th>Ad Budget</th><th>Profit</th><th>Company Rating</th></tr></thead><tbody>${rows.slice(0, 14).map((row, index) => `<tr><td>${index + 1}</td><td>${Utils.esc(Utils.dateShort(row.date))}</td><td>${Utils.money(row.income)}</td><td>${Number(row.customers || 0).toLocaleString()}</td><td>${Utils.money(row.wages)}</td><td>${Utils.money(row.adBudget)}</td><td>${Utils.money(row.profit)}</td><td>${Utils.esc(row.rating)} / 10</td></tr>`).join('')}</tbody></table>`;
+      return `<table><thead><tr><th>#</th><th>Date</th><th>Income</th><th>Customers</th><th>Wages</th><th>Ad Budget</th><th>Restocking</th><th>Profit</th><th>Company Rating</th></tr></thead><tbody>${rows.slice(0, 14).map((row, index) => `<tr><td>${index + 1}</td><td>${Utils.esc(Utils.dateShort(row.date))}</td><td>${Utils.money(row.income)}</td><td>${Number(row.customers || 0).toLocaleString()}</td><td>${row.wagesKnown ? Utils.money(row.wages) : '-'}</td><td>${row.adBudgetKnown ? Utils.money(row.adBudget) : '-'}</td><td>${row.restockCostKnown || row.restockCost ? Utils.money(row.restockCost) + (row.restockCostKnown ? '' : '*') : '-'}</td><td>${row.profit !== null ? Utils.money(row.profit) + (row.restockCostKnown ? '' : '*') : '-'}</td><td>${Utils.esc(row.rating)} / 10</td></tr>`).join('')}</tbody></table><p>Unknown historical wages and profit stay blank. Restocking uses exact purchases in the syncing account's Torn stock-order log, grouped at 18:10 TCT. * Restocking history is incomplete; profit subtracts known purchases only.</p>`;
     },
     newsletter(state, sections, options) {
       const choices = Object.assign({}, DEFAULTS.ui.reportSections, sections || {});
@@ -5678,6 +7692,68 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     }
   };
 
+  const UpdateChecker = {
+    versionParts(value) {
+      const match = String(value || '').trim().match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+      return match ? match.slice(1, 4).map((part) => Utils.int(part, 0)) : [0, 0, 0];
+    },
+    compare(left, right) {
+      const a = UpdateChecker.versionParts(left);
+      const b = UpdateChecker.versionParts(right);
+      for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+        if ((a[index] || 0) !== (b[index] || 0)) return (a[index] || 0) > (b[index] || 0) ? 1 : -1;
+      }
+      return 0;
+    },
+    safeUrl(value, fallback) {
+      try {
+        const url = new URL(String(value || ''), APP.greasyForkPageUrl);
+        const allowedHost = url.hostname === 'greasyfork.org' || url.hostname === 'www.greasyfork.org' || url.hostname === 'update.greasyfork.org';
+        const matchesScript = new RegExp(`/scripts/${APP.greasyForkScriptId}(?:/|-|$)`).test(url.pathname);
+        return url.protocol === 'https:' && allowedHost && matchesScript ? url.href : fallback;
+      } catch (error) {
+        return fallback;
+      }
+    },
+    candidate(payload, currentVersion) {
+      if (!payload || Utils.int(payload.id, 0) !== APP.greasyForkScriptId) return null;
+      const version = String(payload.version || '').trim();
+      if (!version || UpdateChecker.compare(version, currentVersion || APP.version) <= 0) return null;
+      const pageUrl = UpdateChecker.safeUrl(payload.url, APP.greasyForkPageUrl);
+      const installUrl = UpdateChecker.safeUrl(payload.code_url || payload.codeUrl, pageUrl);
+      return { version, pageUrl, installUrl, updatedAt: String(payload.code_updated_at || payload.codeUpdatedAt || '') };
+    },
+    requestLatest(force) {
+      return new Promise((resolve, reject) => {
+        const url = new URL(APP.greasyForkApiUrl);
+        if (force) url.searchParams.set('_check', String(Date.now()));
+        const details = {
+          method: 'GET',
+          url: url.toString(),
+          timeout: 12000,
+          headers: { Accept: 'application/json' },
+          onload(response) {
+            if (Utils.int(response && response.status, 200) >= 400) {
+              reject(new Error(`GreasyFork update check returned HTTP ${response.status}.`));
+              return;
+            }
+            try { resolve(JSON.parse(response.responseText || '{}')); }
+            catch (error) { reject(new Error('GreasyFork update check returned invalid JSON.')); }
+          },
+          onerror() { reject(new Error('GreasyFork update check failed.')); },
+          ontimeout() { reject(new Error('GreasyFork update check timed out.')); }
+        };
+        if (ApiClient.gmRequest(details)) return;
+        ApiClient.fetchWithTimeout(url.toString(), { headers: details.headers, cache: force ? 'no-store' : 'default' }, 12000)
+          .then((response) => {
+            if (!response.ok) throw new Error(`GreasyFork update check returned HTTP ${response.status}.`);
+            return JSON.parse(response.text);
+          })
+          .then(resolve, reject);
+      });
+    }
+  };
+
   const UI = {
     state: null,
     root: null,
@@ -5700,82 +7776,307 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     suppressClickUntil: 0,
     syncJobs: {},
     syncLog: [],
+    syncLogSeq: 0,
     staffCardCloudTimer: null,
     settingsCloudTimer: null,
     ledgerCloudTimer: null,
     workspaceMirrorTimer: null,
     workspaceMirrorInFlight: false,
     workspaceMirrorReason: 'autosave',
+    identityCheckTask: null,
+    activityState: null,
+    activitySyncId: '',
+    activityTimer: null,
+    activityDismiss: null,
+    activityHovered: false,
+    availableUpdate: null,
+    updateCheckStarted: false,
+    updateCheckStatus: 'checking',
+
+    activityDocument() {
+      return UI.root && UI.root.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    },
+
+    currentActivity() {
+      if (UI.activityState) return UI.activityState;
+      const id = String(UI.activitySyncId || '');
+      const job = id && UI.syncJobs[id];
+      if (!job) return null;
+      return {
+        id,
+        kind: 'sync',
+        title: job.label || 'CIS sync',
+        subtitle: 'Live sync activity',
+        progress: Utils.clamp(Utils.int(job.progress, 0), 0, 100),
+        status: job.status || 'running',
+        steps: Array.isArray(job.steps) ? job.steps : [],
+        consoleRows: UI.syncLog.filter((row) => Utils.int(row.seq, 0) >= Utils.int(job.logStartSeq, 0)).slice(-8)
+      };
+    },
+
+    elapsedLabel(milliseconds) {
+      const value = Number(milliseconds);
+      if (!Number.isFinite(value) || value < 0) return '';
+      return `${(value / 1000).toFixed(1)}s`;
+    },
+
+    activityElapsedMs(row) {
+      if (!row || typeof row !== 'object') return null;
+      const stored = Number(row.elapsedMs);
+      if (Number.isFinite(stored) && stored >= 0) return stored;
+      const startedAt = Number(row.startedAt);
+      if (row.status === 'running' && Number.isFinite(startedAt) && startedAt > 0) return Math.max(0, Date.now() - startedAt);
+      return null;
+    },
+
+    syncLogRowHtml(row) {
+      const elapsed = UI.elapsedLabel(row && row.elapsedMs);
+      return `<p><time>${Utils.esc(row && row.time || '')}</time><span>${Utils.esc(row && row.message || '')}${elapsed ? ` <small class="pp-sync-elapsed">(${Utils.esc(elapsed)})</small>` : ''}</span></p>`;
+    },
+
+    activityHtml(activity) {
+      const item = activity || UI.currentActivity();
+      if (!item) return '';
+      const steps = (Array.isArray(item.steps) ? item.steps : []).slice(-7);
+      const consoleRows = (Array.isArray(item.consoleRows) ? item.consoleRows : []).slice(-8);
+      const hasError = item.status === 'error' || steps.some((step) => step && step.status === 'error');
+      const progress = Utils.clamp(Utils.int(item.progress, 0), 0, 100);
+      const badge = hasError ? '!' : item.status === 'done' ? '&#10003;' : 'C';
+      const marks = { done: '&#10003;', error: '!', skipped: '&ndash;', pending: '&middot;', running: '' };
+      const stepRows = steps.map((step) => {
+        const status = ['done', 'error', 'skipped', 'pending', 'running'].includes(step && step.status) ? step.status : 'pending';
+        const elapsed = UI.elapsedLabel(UI.activityElapsedMs(step));
+        return `<div class="pp-activity-step is-${status}"><span class="pp-activity-mark" aria-hidden="true">${marks[status]}</span><span>${Utils.esc(step && (step.label || step.message) || '')}</span>${elapsed ? `<small class="pp-activity-elapsed">${Utils.esc(elapsed)}</small>` : '<small></small>'}</div>`;
+      }).join('');
+      const consoleHtml = consoleRows.length
+        ? `<div class="pp-activity-console-wrap"><strong class="pp-activity-console-label">Sync console</strong><div class="pp-activity-console" data-activity-scroll>${consoleRows.map((row) => UI.syncLogRowHtml(row)).join('')}</div></div>`
+        : '';
+      return `<div class="pp-activity-head"><span class="pp-activity-badge" aria-hidden="true">${badge}</span><span class="pp-activity-title"><strong>${Utils.esc(item.title || 'Pythagoras CIS')}</strong><span>${Utils.esc(item.subtitle || '')}</span></span><span class="pp-activity-percent">${progress}%</span></div><div class="pp-activity-track" aria-hidden="true"><span></span></div><div class="pp-activity-body${stepRows && consoleHtml ? ' has-steps-and-console' : ''}">${stepRows ? `<div class="pp-activity-steps">${stepRows}</div>` : ''}${consoleHtml}</div>`;
+    },
+
+    renderActivityToast() {
+      const doc = UI.activityDocument();
+      if (!doc || !doc.body || typeof doc.createElement !== 'function') return;
+      const activity = UI.currentActivity();
+      let node = doc.getElementById && doc.getElementById(`${APP.id}-activity`);
+      if (!activity) {
+        if (node) node.remove();
+        UI.activityHovered = false;
+        return;
+      }
+      if (!node) {
+        node = doc.createElement('section');
+        node.id = `${APP.id}-activity`;
+        node.setAttribute('role', 'status');
+        node.setAttribute('aria-live', 'polite');
+        node.setAttribute('aria-atomic', 'false');
+        doc.body.appendChild(node);
+      }
+      const hasError = activity.status === 'error' || (activity.steps || []).some((step) => step && step.status === 'error');
+      node.className = `pp-activity-toast${hasError ? ' is-error' : ''}`;
+      node.style.setProperty('--activity-progress', `${Utils.clamp(Utils.int(activity.progress, 0), 0, 100)}%`);
+      node.innerHTML = UI.activityHtml(activity);
+      node.onmouseenter = () => {
+        UI.activityHovered = true;
+        UI.pauseActivityDismiss();
+      };
+      node.onmouseleave = () => {
+        UI.activityHovered = false;
+        UI.resumeActivityDismiss();
+      };
+      const scroller = node.querySelector('[data-activity-scroll]');
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    },
+
+    clearActivityTimer() {
+      clearTimeout(UI.activityTimer);
+      UI.activityTimer = null;
+      UI.activityDismiss = null;
+    },
+
+    scheduleActivityDismiss(target, delay) {
+      UI.clearActivityTimer();
+      UI.activityDismiss = Object.assign({}, target || {}, {
+        remainingMs: Math.max(0, Utils.int(delay, 0)),
+        dueAt: 0
+      });
+      UI.resumeActivityDismiss();
+    },
+
+    pauseActivityDismiss() {
+      const dismiss = UI.activityDismiss;
+      if (!dismiss) return;
+      if (UI.activityTimer) {
+        dismiss.remainingMs = Math.max(0, Utils.int(dismiss.dueAt, Date.now()) - Date.now());
+        clearTimeout(UI.activityTimer);
+        UI.activityTimer = null;
+      }
+    },
+
+    resumeActivityDismiss() {
+      const dismiss = UI.activityDismiss;
+      if (!dismiss || UI.activityTimer || UI.activityHovered) return;
+      const delay = Math.max(0, Utils.int(dismiss.remainingMs, 0));
+      dismiss.dueAt = Date.now() + delay;
+      UI.activityTimer = setTimeout(() => {
+        UI.activityTimer = null;
+        const current = UI.activityDismiss;
+        UI.activityDismiss = null;
+        if (!current) return;
+        if (current.kind === 'startup') {
+          if (UI.activityState && UI.activityState.kind === 'startup') UI.activityState = null;
+          UI.renderActivityToast();
+          return;
+        }
+        const job = current.id && UI.syncJobs[current.id];
+        const statuses = Array.isArray(current.statuses) ? current.statuses : [];
+        if (job && (!statuses.length || statuses.includes(job.status))) delete UI.syncJobs[current.id];
+        if (UI.activitySyncId === current.id) UI.activitySyncId = '';
+        UI.updateSyncUi();
+      }, delay);
+    },
+
+    startStartupActivity() {
+      UI.clearActivityTimer();
+      UI.activitySyncId = '';
+      UI.activityState = {
+        id: 'startup',
+        kind: 'startup',
+        title: 'Starting Pythagoras CIS',
+        subtitle: 'Preparing your company workspace',
+        progress: 1,
+        status: 'running',
+        startedAt: Date.now(),
+        steps: []
+      };
+      UI.renderActivityToast();
+    },
+
+    startupStep(id, label, status, progress) {
+      if (!UI.activityState || UI.activityState.kind !== 'startup') UI.startStartupActivity();
+      const activity = UI.activityState;
+      let step = activity.steps.find((row) => row.id === id);
+      const now = Date.now();
+      if (!step) {
+        step = { id, label: String(label || ''), status: status || 'running', startedAt: now };
+        if (step.status !== 'running') {
+          step.finishedAt = now;
+          step.elapsedMs = 0;
+        }
+        activity.steps.push(step);
+      } else {
+        step.label = String(label || step.label || '');
+        const nextStatus = status || step.status || 'running';
+        if (step.status === 'running' && nextStatus !== 'running') {
+          step.finishedAt = now;
+          step.elapsedMs = Math.max(0, now - Utils.int(step.startedAt, now));
+        }
+        step.status = nextStatus;
+      }
+      activity.progress = Math.max(activity.progress || 0, Utils.clamp(Utils.int(progress, activity.progress || 0), 0, 100));
+      UI.renderActivityToast();
+    },
+
+    finishStartupActivity(message) {
+      if (!UI.activityState || UI.activityState.kind !== 'startup') return;
+      UI.startupStep('ready', message || 'CIS is ready', 'done', 100);
+      const ready = UI.activityState.steps.find((step) => step.id === 'ready');
+      if (ready) ready.elapsedMs = Math.max(0, Date.now() - Utils.int(UI.activityState.startedAt, Date.now()));
+      const hasError = UI.activityState.steps.some((step) => step && step.status === 'error');
+      UI.activityState.status = hasError ? 'error' : 'done';
+      UI.activityState.subtitle = hasError ? 'Opened with a warning' : 'Workspace ready';
+      UI.renderActivityToast();
+      UI.scheduleActivityDismiss({ kind: 'startup' }, 4200);
+    },
+
+    prepareStartupState(state) {
+      if (!state) return false;
+      const standalonePopup = UI.isStandalonePopup();
+      state.ui.minimized = !standalonePopup && state.ui.startMinimized === true;
+      if (standalonePopup) {
+        try { window.name = APP.popupName; } catch (error) {}
+        state.ui.mode = 'popup';
+      }
+      state.settings.userId = state.settings.userId || PageData.userId();
+      state.settings.userName = state.settings.userName || PageData.userName();
+      state.settings.companyId = state.settings.companyId || PageData.companyId();
+      Company.dedupeStaff(state);
+      Company.removeDirectorsFromStaff(state);
+      Ledger.prepare(state);
+      Company.syncTrainingSetup(state);
+      Planner.build(state);
+      return standalonePopup;
+    },
 
     async init() {
-      UI.state = await Store.loadAsync();
-      if (UI.isStandalonePopup()) {
-        try { window.name = APP.popupName; } catch (error) {}
-        UI.state.ui.mode = 'popup';
-      }
-      UI.state.settings.userId = UI.state.settings.userId || PageData.userId();
-      UI.state.settings.userName = UI.state.settings.userName || PageData.userName();
-      UI.state.settings.companyId = UI.state.settings.companyId || PageData.companyId();
-      Company.dedupeStaff(UI.state);
-      Company.removeDirectorsFromStaff(UI.state);
-      Ledger.prepare(UI.state);
-      Company.syncTrainingSetup(UI.state);
-      UI.captureOperatingCostHistory('startup');
-      Store.save(UI.state);
-      if (Object.keys(UI.state.staff.localEdits || {}).length && Store.canUseCloudWorkspace(UI.state)) UI.scheduleStaffCardCloudSave(1500);
-      if ((Store.loadLedgerPending().orders || []).length && Store.canUseCloudWorkspace(UI.state)) UI.scheduleLedgerCloudSave(1600);
-      if (Store.canUseCloudWorkspace(UI.state)) UI.scheduleWorkspaceMirrorSave('startup', 2200);
-      UI.installCss(document);
+      const startedAt = Date.now();
+      await Styles.load(document);
       UI.root = document.createElement('div');
       UI.root.id = APP.id;
+      UI.root.className = 'mh-root pp-startup-pending';
+      UI.root.innerHTML = '';
       document.body.appendChild(UI.root);
-      UI.render(UI.root, document);
-      if (UI.state.staff.timeline.length) {
-        setTimeout(() => {
-          UI.state.staff.timeline = Timeline.reclassify(UI.state.staff.timeline);
-          Timeline.rebuildPeople(UI.state);
-          UI.state.analytics.weeks = Timeline.analyticsFromEvents(UI.state.staff.timeline, UI.state);
-          Ledger.syncTrainingLog(UI.state);
-          Store.save(UI.state);
-          UI.render(UI.root, document);
-        }, 100);
+      UI.startStartupActivity();
+      await Utils.yieldTask();
+      let cachedDashboardOpened = false;
+      UI.state = await Store.loadAsync(
+        (id, label, status, progress) => UI.startupStep(id, label, status, progress),
+        {
+          onCachedState(cachedState) {
+            UI.state = cachedState;
+            UI.prepareStartupState(UI.state);
+            UI.render(UI.root, document);
+            cachedDashboardOpened = true;
+            UI.startupStep('cache', 'Cached dashboard ready; checking current access in the background', 'done', 20);
+          }
+        }
+      );
+      const loadedAt = Date.now();
+      UI.startupStep('history', 'Preparing saved company history', 'running', 78);
+      if (UI.state.ui.timelineEnabled !== false && UI.state.staff.timeline.length) {
+        UI.state.staff.timeline = await Timeline.reclassifyAsync(UI.state.staff.timeline);
+        Timeline.rebuildPeople(UI.state);
+        await Utils.yieldTask();
+        UI.state.analytics.weeks = Timeline.analyticsFromEvents(UI.state.staff.timeline, UI.state);
+        Ledger.syncTrainingLog(UI.state);
+        await Utils.yieldTask();
       }
+      UI.startupStep('history', 'Saved company history prepared', 'done', 92);
+      const standalonePopup = UI.prepareStartupState(UI.state);
+      // Opening a page is not a new operating-cost observation or a workspace edit.
+      Store.save(UI.state, { skipMirror: true });
+      if (Object.keys(UI.state.staff.localEdits || {}).length && Store.canUseCloudWorkspace(UI.state)) UI.scheduleStaffCardCloudSave(1500);
+      if ((Store.loadLedgerPending().orders || []).length && Store.canUseCloudWorkspace(UI.state)) UI.scheduleLedgerCloudSave(1600);
+      const preparedAt = Date.now();
+      UI.startupStep('render', 'Opening the CIS dashboard', 'running', 96);
+      UI.render(UI.root, document);
+      UI.startupStep('render', 'CIS dashboard opened', 'done', 100);
+      const transitionNotice = UI.state.sync && UI.state.sync.companyTransition && UI.state.sync.companyTransition.message || '';
+      const workspaceLoadError = UI.state.sync && UI.state.sync.workspaceLoadError || '';
+      UI.finishStartupActivity(workspaceLoadError ? 'CIS opened with a workspace warning' : 'CIS is ready');
+      if (transitionNotice || workspaceLoadError) {
+        UI.toast([transitionNotice, workspaceLoadError ? `Workspace access was not loaded: ${workspaceLoadError}` : ''].filter(Boolean).join(' '));
+      }
+      const renderedAt = Date.now();
+      UI.startupTimings = { cachedDashboardOpened, workspaceMs: loadedAt - startedAt, historyMs: preparedAt - loadedAt, renderMs: renderedAt - preparedAt, totalMs: renderedAt - startedAt };
+      console.info('[Pythagoras Project - CIS] Startup timings (ms)', UI.startupTimings);
       UI.scheduleTrainingHighlight();
       window.addEventListener('hashchange', UI.scheduleTrainingHighlight);
       window.addEventListener('resize', UI.ensureBounds);
       if (UI.isStandalonePopup()) UI.watchPopupContext();
+      UI.checkForUpdates();
     },
 
     installCss(doc) {
-      if (doc.getElementById(`${APP.id}-style`)) return;
-      if (doc === document) {
-        const gm = Store.gmApi();
-        try {
-          if (gm && typeof gm.addStyle === 'function') {
-            gm.addStyle(CSS);
-            return;
-          }
-        } catch (error) {
-          console.warn('[Pythagoras Project - CIS] GM.addStyle failed.', error);
-        }
-        try {
-          if (typeof GM_addStyle === 'function') {
-            GM_addStyle(CSS);
-            return;
-          }
-        } catch (error) {
-          console.warn('[Pythagoras Project - CIS] GM_addStyle failed.', error);
-        }
-      }
-      const style = doc.createElement('style');
-      style.id = `${APP.id}-style`;
-      style.textContent = CSS;
-      doc.head.appendChild(style);
+      return Styles.install(doc);
     },
 
     render(root, doc) {
       UI.hideTooltip();
+      (root.__ppcisRowObservers || []).forEach((observer) => observer.disconnect());
+      root.__ppcisRowObservers = [];
       UI.renderMemo = {};
+      UI.pendingRowBatches = new Map();
       Ledger.prepare(UI.state);
       const isPopup = doc !== document || (doc === document && UI.isStandalonePopup());
       const launcherOnly = !isPopup && !UI.isCompanyPage();
@@ -5793,7 +8094,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (UI.apiKeyMissing() && UI.state.ui.tab !== 'settings') UI.state.ui.tab = 'settings';
       const isPopupBadge = !isPopup && UI.state.ui.mode === 'popup';
       const disabledContext = isPopup && !UI.companyContextOk();
-      root.className = `${UI.themeClass()} ${UI.state.ui.editMode ? 'pp-edit-mode ' : ''}${UI.state.ui.privacyMode ? 'pp-privacy ' : ''}${UI.state.ui.minimized ? 'pp-cis-minimized ' : ''}${isPopup ? 'pp-cis-popup-root ' : ''}${isPopupBadge ? 'pp-popup-badge ' : ''}${disabledContext ? 'pp-disabled-context' : ''}`;
+      root.className = `${UI.themeClass()} ${UI.state.ui.privacyMode ? 'pp-privacy ' : ''}${UI.state.ui.minimized ? 'pp-cis-minimized ' : ''}${isPopup ? 'pp-cis-popup-root ' : ''}${isPopupBadge ? 'pp-popup-badge ' : ''}${disabledContext ? 'pp-disabled-context' : ''}`;
       UI.applyThemeVars(root);
       if (!isPopup) {
         root.style.left = UI.state.ui.left || '';
@@ -5808,7 +8109,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       UI.syncFooterButton(root);
       UI.observeResponsiveTabs(root);
       UI.bind(root, doc);
-      UI.observePanelSizes(root);
+      UI.bindEffectivenessTooltips(root);
+      UI.bindTimelinePaging(root);
+      UI.bindRowBatches(root);
       if (!isPopup && !isPopupBadge) {
         UI.observeRootBounds();
         setTimeout(UI.ensureBounds, 0);
@@ -5825,11 +8128,6 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const title = head.querySelector('h2,h3');
         const panelId = panel.dataset.panelId || String(title ? title.textContent : `panel-${index}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `panel-${index}`;
         panel.dataset.panelId = panelId;
-        const savedSize = UI.state.ui.panelSizes && UI.state.ui.panelSizes[panelId];
-        if (savedSize) {
-          panel.style.width = savedSize.width || '';
-          panel.style.height = savedSize.height || '';
-        }
         if (UI.state.ui.collapsedPanels && UI.state.ui.collapsedPanels[panelId]) panel.classList.add('is-collapsed');
         if (!panel.querySelector('[data-action="collapse-panel"]')) {
           const button = root.ownerDocument.createElement('button');
@@ -5874,7 +8172,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         'theme-editor': 'Theme editor stores visual presets, custom colors, graph colors, and contract colors.'
       };
       const key = String(panelId || '').toLowerCase();
-      return hints[key] || hints[key.replace(/-\d+$/, '')] || 'This panel stores one part of the company workflow. Collapse it or resize it in panel edit mode when you need more room.';
+      return hints[key] || hints[key.replace(/-\d+$/, '')] || 'This panel stores one part of the company workflow. Collapse it when you need more room.';
     },
 
     showPanelHint(panelId) {
@@ -5887,6 +8185,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       UI.maskSensitiveKeyValues(root);
       UI.maskPrivacyInputs(root);
       UI.maskPrivacyAttributes(root);
+      UI.maskPrivacyPeople(root);
+      UI.maskPrivacyCharts(root);
       UI.maskPrivacyText(root);
     },
 
@@ -5898,6 +8198,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       text = text.replace(/\b(?:XID|ID|User ID|Company ID)\s*[:#]?\s*\d{5,}\b/gi, (match) => match.replace(/\d{5,}/, '***'));
       text = text.replace(/\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b/g, '***');
       text = text.replace(/\b\d{6,}\b/g, '***');
+      text = text.replace(/\b\d{4}[-\/]\d{1,2}[-\/]\d{1,2}\b/g, '****-**-**');
       return text;
     },
 
@@ -5905,12 +8206,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const text = String(label || '').toLowerCase();
       if (!text) return false;
       return /\b(user|company|player|receiver|employee)\s*id\b/.test(text)
-        || /\b(ids?|xid|api key|key access|funds?|bank|income|customers?|wages?|ad budget|profit|payment|price|cost|rrp|value|stock|sold|quantity|qty|capacity|warn|effectiveness|manual|man|int|end|stat|intelligence|endurance|merits?|discount|trains?|str|ptr|pt|days|last action|activity|addiction|inactive|inactivity|rating|employees|popularity|efficiency|environment|storage|balance)\b/.test(text);
+        || /\b(ids?|xid|api key|key access|funds?|bank|income|customers?|wages?|wage|ad budget|profit|payment|price|cost|rrp|value|stock|sold|quantity|qty|capacity|warn|effectiveness|manual|man|int|end|stat|intelligence|endurance|merits?|discount|trains?|str|ptr|pt|days|last action|activity|addiction|inactive|inactivity|rating|employees|employee|staff|director|company|company name|name|username|playername|founded|age|staffroom|daily|weekly|popularity|efficiency|environment|storage|balance|preview|dates?|started|start|hired|left|from|to)\b/.test(text);
     },
 
     privacyTableHeaderSensitive(label) {
       const text = String(label || '').toLowerCase().replace(/\s+/g, ' ').trim();
-      if (!text || text === '#' || text === 'actions' || text === 'action' || text === 'staffname' || text === 'staff name' || text === 'name' || text === 'employee' || text === 'role' || text === 'contract' || text === 'status' || text === 'date' || text === 'from' || text === 'to') return false;
+      if (!text || text === '#' || text === 'actions' || text === 'action') return false;
       return UI.privacyLabelSensitive(text);
     },
 
@@ -5921,7 +8222,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         Array.from(table.querySelectorAll('tbody tr')).forEach((row) => {
           Array.from(row.children).forEach((cell, index) => {
             if (!UI.privacyTableHeaderSensitive(headers[index] || '')) return;
-            if (cell.querySelector('button,input,select,textarea')) return;
+            const controls = cell.querySelectorAll('button,input,select,textarea');
+            if (controls.length) {
+              cell.classList.add('pp-privacy-input');
+              controls.forEach((control) => control.classList.add('pp-privacy-input'));
+              return;
+            }
             cell.textContent = '***';
             cell.classList.add('pp-privacy-value');
           });
@@ -5957,10 +8263,45 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           control.getAttribute('aria-label'),
           control.dataset ? control.dataset.uiField : '',
           control.dataset ? control.dataset.plannerField : '',
-          control.dataset ? control.dataset.themeEditor : ''
+          control.dataset ? control.dataset.themeEditor : '',
+          control.dataset ? control.dataset.stockField : ''
         ].filter(Boolean).join(' ');
         const value = tag === 'select' ? '' : String(control.value || '');
-        if (UI.privacyLabelSensitive(label) || (value && UI.privacyMaskText(value) !== value)) control.classList.add('pp-privacy-input');
+        const stockSensitive = ['restockQty', 'warningValue'].includes(String(control.dataset && control.dataset.stockField || ''));
+        if (stockSensitive || UI.privacyLabelSensitive(label) || (value && UI.privacyMaskText(value) !== value)) control.classList.add('pp-privacy-input');
+      });
+    },
+
+    maskPrivacyPeople(root) {
+      // These compact cards/lists are not tables, so header-based masking does
+      // not reach their staff names or the dates attached to each train day.
+      Array.from(root.querySelectorAll('.pp-training-day strong,.pp-training-day .pp-pill,.pp-day h4,.pp-day-name,.pp-training-queue-list')).forEach((node) => {
+        node.textContent = '***';
+        node.classList.add('pp-privacy-value');
+      });
+      Array.from(root.querySelectorAll('.pp-train-controls .pp-note')).forEach((node) => {
+        node.textContent = 'Private queue member';
+        node.classList.add('pp-privacy-value');
+      });
+    },
+
+    maskPrivacyCharts(root) {
+      // SVG is deliberately skipped by the text walker: chart labels and titles
+      // need explicit handling so EE names/dates and operating-performance axes
+      // cannot remain readable in a screenshot.
+      Array.from(root.querySelectorAll('.pp-line-y,.pp-line-x,.pp-line-label,.pp-ee-name,.pp-ee-grid td')).forEach((node) => {
+        node.textContent = '***';
+        node.classList.add('pp-privacy-value');
+      });
+      Array.from(root.querySelectorAll('.pp-bar b,.pp-bar small')).forEach((node) => {
+        node.textContent = '***';
+        node.classList.add('pp-privacy-value');
+      });
+      Array.from(root.querySelectorAll('svg title')).forEach((node) => {
+        node.textContent = 'Private chart detail';
+      });
+      Array.from(root.querySelectorAll('svg[aria-label]')).forEach((node) => {
+        node.setAttribute('aria-label', 'Private chart');
       });
     },
 
@@ -5986,34 +8327,6 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         Array.from(node.childNodes).forEach(walk);
       };
       walk(root);
-    },
-
-    observePanelSizes(root) {
-      if (UI.panelResizeObserver) {
-        UI.panelResizeObserver.disconnect();
-        UI.panelResizeObserver = null;
-      }
-      if (!UI.state.ui.editMode || typeof ResizeObserver !== 'function') return;
-      UI.panelResizeObserver = new ResizeObserver((entries) => {
-        clearTimeout(UI.panelResizeTimer);
-        UI.panelResizeTimer = setTimeout(() => {
-          UI.state.ui.panelSizes = UI.state.ui.panelSizes || {};
-          entries.forEach((entry) => {
-            const panel = entry.target;
-            const panelId = panel.dataset.panelId;
-            const rect = panel.getBoundingClientRect();
-            if (!panelId || rect.width <= 0 || rect.height <= 0) return;
-            UI.state.ui.panelSizes[panelId] = {
-              width: `${Math.round(rect.width)}px`,
-              height: `${Math.round(rect.height)}px`
-            };
-          });
-          Store.save(UI.state);
-          UI.scheduleWorkspaceMirrorSave('panel-resize', 1500);
-          if (root === UI.root) UI.ensureBounds();
-        }, 250);
-      });
-      Array.from(root.querySelectorAll('.pp-panel')).forEach((panel) => UI.panelResizeObserver.observe(panel));
     },
 
     observeRootBounds() {
@@ -6101,7 +8414,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     isCompanyPage(win) {
       try {
         const href = (win && win.location && win.location.href) || location.href;
-        return /^https:\/\/www\.torn\.com\/companies\.php(?:[?#]|$)/i.test(href);
+        return /^https:\/\/www\.torn\.com\/(?:companies|joblist)\.php(?:[?#]|$)/i.test(href);
       } catch (error) {
         return false;
       }
@@ -6221,6 +8534,36 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       else delete btn.dataset.ppcisAlerts;
     },
 
+    footerButtonNeedsIcon(btn, iconMarkup) {
+      return !btn
+        || btn.__ppcisIconMarkup !== iconMarkup
+        || typeof btn.querySelector !== 'function'
+        || !btn.querySelector('.pp-footer-button-icon');
+    },
+
+    footerButtonReusableWrap(btn, wrappers) {
+      return (btn && btn.closest ? btn.closest('#ppcis-footer-wrap') : null)
+        || (Array.isArray(wrappers) ? wrappers[0] : null)
+        || null;
+    },
+
+    footerMutationNeedsRepair(record) {
+      return Array.from(record && record.removedNodes || []).some((node) => {
+        if (!node || node.nodeType !== 1) return false;
+        if (node.id === 'ppcis-footer-wrap' || node.id === 'ppcis-footer-btn') return true;
+        if (node.matches && node.matches('.pp-footer-button-icon')) return true;
+        return !!(node.querySelector && node.querySelector('#ppcis-footer-wrap, #ppcis-footer-btn, .pp-footer-button-icon'));
+      });
+    },
+
+    footerButtonIsHealthy(root) {
+      const btn = document.getElementById('ppcis-footer-btn');
+      const wrap = btn && btn.closest ? btn.closest('#ppcis-footer-wrap') : document.getElementById('ppcis-footer-wrap');
+      const healthy = !!(wrap && btn && wrap.contains(btn) && document.body && document.body.contains(wrap) && btn.querySelector('.pp-footer-button-icon'));
+      if (root) root.classList.toggle('pp-footer-button-mounted', healthy);
+      return healthy;
+    },
+
     footerButtonClick(event) {
       if (event) {
         event.preventDefault();
@@ -6246,11 +8589,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       const ref = UI.footerButtonRef();
       const existing = document.getElementById('ppcis-footer-btn');
+      const wrappers = Array.from(document.querySelectorAll('#ppcis-footer-wrap'));
+      const reusableWrap = UI.footerButtonReusableWrap(existing, wrappers);
+      wrappers.filter((node) => node !== reusableWrap).forEach((node) => node.remove());
       const anchor = UI.footerButtonAnchor(ref);
       const sourceWrap = UI.footerButtonWrapperSource(ref, anchor);
       const fallbackParent = !anchor ? UI.footerButtonContainer() : null;
       if (existing) {
-        const wrap = document.getElementById('ppcis-footer-wrap');
+        const wrap = reusableWrap;
         if (!wrap) {
           existing.remove();
         } else {
@@ -6270,7 +8616,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           UI.bindFooterButtonClick(existing);
           const svgClassName = ref?.querySelector('svg')?.className;
           const iconClasses = typeof svgClassName === 'string' ? svgClassName : svgClassName?.baseVal || '';
-          existing.innerHTML = UI.footerButtonIconSvg(iconClasses);
+          const iconMarkup = UI.footerButtonIconSvg(iconClasses);
+          if (UI.footerButtonNeedsIcon(existing, iconMarkup)) {
+            existing.innerHTML = iconMarkup;
+            existing.__ppcisIconMarkup = iconMarkup;
+          }
           UI.footerButtonStyle(existing, root);
           root.classList.add('pp-footer-button-mounted');
           return true;
@@ -6285,7 +8635,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         root.classList.remove('pp-footer-button-mounted');
         return false;
       }
-      const wrap = document.createElement('div');
+      const wrap = reusableWrap || document.createElement('div');
       wrap.id = 'ppcis-footer-wrap';
       wrap.className = sourceWrap?.className || 'root___tV4zg';
       const styleText = sourceWrap?.getAttribute && sourceWrap.getAttribute('style');
@@ -6297,7 +8647,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       btn.className = ref?.className || 'root___oMZdA root___wVuUd root___cbBSX';
       const svgClassName = ref?.querySelector('svg')?.className;
       const iconClasses = typeof svgClassName === 'string' ? svgClassName : svgClassName?.baseVal || '';
-      btn.innerHTML = UI.footerButtonIconSvg(iconClasses);
+      btn.__ppcisIconMarkup = UI.footerButtonIconSvg(iconClasses);
+      btn.innerHTML = btn.__ppcisIconMarkup;
       UI.bindFooterButtonClick(btn);
       UI.bindFooterButtonClick(wrap);
       UI.footerButtonStyle(btn, root);
@@ -6310,7 +8661,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
 
     observeFooterButton(root, force) {
       if (UI.footerButtonObserver || !document.body) return;
-      UI.footerButtonObserver = new MutationObserver(() => {
+      UI.footerButtonObserver = new MutationObserver((records) => {
+        // Ignore our own renders and icon changes. Otherwise mounting the icon schedules
+        // another mount forever, once per animation frame, even while Torn is idle.
+        const footerDamage = records.some(UI.footerMutationNeedsRepair);
+        const externalChange = footerDamage || records.some((record) => {
+          const target = record.target && (record.target.nodeType === 1 ? record.target : record.target.parentElement);
+          return !target || !target.closest || !target.closest(`#${APP.id}, #ppcis-footer-wrap`);
+        });
+        if (!externalChange) return;
+        if (footerDamage) (root || UI.root)?.classList.remove('pp-footer-button-mounted');
         if (UI.footerButtonPending) return;
         UI.footerButtonPending = true;
         requestAnimationFrame(() => {
@@ -6363,20 +8723,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           UI.removeFooterButton();
           return;
         }
-        const wrap = document.getElementById('ppcis-footer-wrap');
-        const btn = document.getElementById('ppcis-footer-btn');
-        if (!wrap || !btn || !document.body.contains(wrap)) {
+        if (!UI.footerButtonIsHealthy(root || UI.root)) {
           if (!UI.mountFooterButton(root || UI.root, force)) UI.scheduleFooterButtonRetry(root || UI.root, force);
           return;
         }
+        const btn = document.getElementById('ppcis-footer-btn');
         UI.footerButtonStyle(btn, root || UI.root);
       }, 2000);
     },
 
     removeFooterButton() {
-      const wrap = document.getElementById('ppcis-footer-wrap');
       const node = document.getElementById('ppcis-footer-btn');
-      if (wrap) wrap.remove();
+      const wraps = Array.from(document.querySelectorAll('#ppcis-footer-wrap'));
+      if (wraps.length) wraps.forEach((wrap) => wrap.remove());
       else if (node) node.remove();
       if (UI.footerButtonObserver) {
         UI.footerButtonObserver.disconnect();
@@ -6436,15 +8795,71 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
 
     topBarSyncButtons() {
-      const disabled = UI.apiKeyMissing() ? ' disabled' : '';
+      const disabled = UI.apiKeyMissing() || UI.isSyncBusy() ? ' disabled' : '';
       return `<div class="pp-title-sync" aria-label="Sync controls">
-        <button class="pp-btn is-primary ${UI.syncProgressClass('smart-sync')}" style="${UI.syncProgressStyle('smart-sync')}" type="button" data-action="smart-sync" data-sync-action="smart-sync" title="Run Smart sync"${disabled}>Smart</button>
-        <button class="${UI.syncButtonClass('business', true)} ${UI.syncProgressClass('business')}" style="${UI.syncProgressStyle('business')}" type="button" data-action="sync-business" data-sync-action="business" title="Sync business profile"${disabled}>Business</button>
-        <button class="${UI.syncButtonClass('news', false)} ${UI.syncProgressClass('news')}" style="${UI.syncProgressStyle('news')}" type="button" data-action="sync-news" data-sync-action="news" title="Sync latest company news"${disabled}>News</button>
-        <button class="${UI.syncButtonClass('employees', false)} ${UI.syncProgressClass('employees')}" style="${UI.syncProgressStyle('employees')}" type="button" data-action="sync-employees" data-sync-action="employees" title="Sync employees"${disabled}>Employees</button>
-        <button class="${UI.syncButtonClass('stock', false)} ${UI.syncProgressClass('stock')}" style="${UI.syncProgressStyle('stock')}" type="button" data-action="sync-stock" data-sync-action="stock" title="Sync services sold and stock"${disabled}>Stock</button>
-        <button class="pp-btn ${UI.syncProgressClass('training-log')}" style="${UI.syncProgressStyle('training-log')}" type="button" data-action="sync-training-log" data-sync-action="training-log" title="Sync training log"${disabled}>Training</button>
+        <button class="pp-btn is-primary ${UI.syncProgressClass('smart-sync')}" style="${UI.syncProgressStyle('smart-sync')}" type="button" data-action="smart-sync" data-sync-action="smart-sync" title="Daily company activity plus exact training, wage, role, hire, advertising, and restocking history"${disabled}>Daily sync</button>
+        <button class="pp-btn ${UI.syncProgressClass('sync-all')}" style="${UI.syncProgressStyle('sync-all')}" type="button" data-action="sync-all" data-sync-action="sync-all" title="Full business, staff, history, wage, role, and stock rebuild"${disabled}>Sync all</button>
       </div>`;
+    },
+
+    updateButton() {
+      const update = UI.availableUpdate;
+      if (update && update.version) {
+        const title = `Pythagoras CIS ${update.version} is available. Click here to update now.`;
+        return `<button class="pp-btn pp-update-status is-outdated" type="button" data-action="install-update" title="${Utils.esc(title)}" aria-label="${Utils.esc(title)}"><i class="pp-update-dot" aria-hidden="true"></i>Out of date</button>`;
+      }
+      if (UI.updateCheckStatus === 'error') {
+        const title = 'GreasyFork could not be reached. Click here to check again.';
+        return `<button class="pp-btn pp-update-status is-error" type="button" data-action="retry-update-check" title="${Utils.esc(title)}" aria-label="${Utils.esc(title)}"><i class="pp-update-dot" aria-hidden="true"></i>Check failed</button>`;
+      }
+      if (UI.updateCheckStatus === 'current') {
+        const title = `Pythagoras CIS ${APP.version}. Click to check GreasyFork again.`;
+        return `<button class="pp-btn pp-update-status is-current" type="button" data-action="retry-update-check" title="${Utils.esc(title)}"><i class="pp-update-dot" aria-hidden="true"></i>Up to date</button>`;
+      }
+      return '<span class="pp-btn pp-update-status is-checking" role="status" title="Checking GreasyFork for a newer Pythagoras CIS release"><i class="pp-update-dot" aria-hidden="true"></i>Checking...</span>';
+    },
+
+    syncUpdateButton(root) {
+      const targetRoot = root || UI.currentRoot();
+      if (!targetRoot) return;
+      const actions = targetRoot.querySelector('.pp-actions');
+      const privacy = actions && actions.querySelector('[data-action="toggle-privacy"]');
+      const current = actions && actions.querySelector('.pp-update-status');
+      const holder = targetRoot.ownerDocument.createElement('div');
+      holder.innerHTML = UI.updateButton();
+      const button = holder.firstElementChild;
+      if (!button || !actions || !privacy) return;
+      if (current) current.replaceWith(button);
+      else privacy.insertAdjacentElement('afterend', button);
+    },
+
+    async checkForUpdates(force) {
+      if (UI.updateCheckStarted && !force) return UI.availableUpdate;
+      UI.updateCheckStarted = true;
+      UI.updateCheckStatus = 'checking';
+      UI.syncUpdateButton();
+      try {
+        UI.availableUpdate = UpdateChecker.candidate(await UpdateChecker.requestLatest(force), APP.version);
+        UI.updateCheckStatus = UI.availableUpdate ? 'outdated' : 'current';
+        UI.syncUpdateButton();
+        return UI.availableUpdate;
+      } catch (error) {
+        UI.availableUpdate = null;
+        UI.updateCheckStatus = 'error';
+        UI.updateCheckStarted = false;
+        UI.syncUpdateButton();
+        console.warn('[Pythagoras Project - CIS] GreasyFork update check failed.', error);
+        return null;
+      }
+    },
+
+    openAvailableUpdate() {
+      const update = UI.availableUpdate;
+      if (!update) return;
+      const root = UI.currentRoot();
+      const sourceWindow = root && root.ownerDocument && root.ownerDocument.defaultView || window;
+      const opened = sourceWindow.open(update.installUrl || update.pageUrl || APP.greasyForkPageUrl, '_blank');
+      if (!opened) UI.toast('The update page was blocked. Allow pop-ups for Torn, then press Update again.');
     },
 
     layout(isPopup) {
@@ -6465,8 +8880,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             </div>
             <div class="pp-actions">
               <button class="pp-btn ${state.ui.privacyMode ? 'is-warn pp-privacy-button' : ''}" type="button" data-action="toggle-privacy" title="${state.ui.privacyMode ? 'Turn privacy mode off' : 'Privacy mode for screenshots'}">PRV</button>
+              ${UI.updateButton()}
               <button class="pp-btn is-quiet" type="button" data-action="toggle-min" title="${state.ui.minimized ? 'Restore' : 'Minimize'}">${state.ui.minimized ? '&#9635;' : '&#8722;'}</button>
-              <button class="pp-btn" type="button" data-action="toggle-edit-mode" title="${state.ui.editMode ? 'Lock Panels' : 'Edit Panels'}">${state.ui.editMode ? '&#128274;' : '&#9998;&#65039;'}</button>
               <button class="pp-btn" type="button" data-action="reset-ui" title="Reset UI">&#9851;&#65039;</button>
               <button class="pp-btn" type="button" data-action="${isPopup ? 'embed-mode' : 'popup-mode'}" title="Embedded/Popup">${isPopup ? '&#128204;' : '&#128470;&#65039;'}</button>
             </div>
@@ -6475,7 +8890,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             ${tabs.map(([id, icon, label]) => `<button type="button" class="pp-tab ${state.ui.tab === id ? 'is-active' : ''}" data-tab="${id}" title="${Utils.esc(label)}" aria-label="${Utils.esc(label)}"><span class="pp-tab-icon" aria-hidden="true">${icon}</span><span class="pp-tab-label">${Utils.esc(label)}</span></button>`).join('')}
           </div>
           ${UI.notifications()}
-          <div class="pp-body">${UI.page()}</div>
+          <div class="pp-body">${state.ui.minimized && !isPopup ? '' : UI.page()}</div>
           ${disabledOverlay}
           ${UI.tourOverlay()}
         </div>`;
@@ -6509,6 +8924,22 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }, {});
     },
 
+    textOutlineColor(color) {
+      const match = String(color || '').trim().match(/^#([0-9a-f]{6})$/i);
+      if (!match) return '#000000';
+      const channels = [0, 2, 4].map((offset) => parseInt(match[1].slice(offset, offset + 2), 16) / 255)
+        .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      return luminance > 0.179 ? '#000000' : '#ffffff';
+    },
+
+    applyTextOutlineVars(root, vars) {
+      if (!root) return;
+      const colors = UI.themeVars(vars);
+      root.style.setProperty('--pp-text-outline', UI.textOutlineColor(colors.text));
+      root.style.setProperty('--pp-muted-outline', UI.textOutlineColor(colors.muted));
+    },
+
     currentThemeVars(theme) {
       const key = String(theme || UI.state.settings.theme || 'modul').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'modul';
       const saved = UI.savedThemeById(key);
@@ -6521,9 +8952,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (!root) return;
       Object.keys(DEFAULTS.settings.customTheme.vars).forEach((key) => root.style.removeProperty(`--${key}`));
       const selected = UI.savedThemeById(UI.state.settings.theme);
-      if (String(UI.state.settings.theme || '') !== 'custom' && !selected && !varsOverride) return;
-      const vars = UI.themeVars(varsOverride || (selected && selected.vars));
-      Object.entries(vars).forEach(([key, value]) => root.style.setProperty(`--${key}`, value));
+      const usesInlineTheme = String(UI.state.settings.theme || '') === 'custom' || selected || varsOverride;
+      const vars = usesInlineTheme
+        ? UI.themeVars(varsOverride || (selected && selected.vars))
+        : UI.currentThemeVars(UI.state.settings.theme);
+      if (usesInlineTheme) Object.entries(vars).forEach(([key, value]) => root.style.setProperty(`--${key}`, value));
+      UI.applyTextOutlineVars(root, vars);
     },
 
     previewTheme(theme) {
@@ -6536,7 +8970,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       root.classList.add(`pp-theme-${safeTheme === 'custom' || saved ? 'custom' : safeTheme}`);
       Object.keys(DEFAULTS.settings.customTheme.vars).forEach((key) => root.style.removeProperty(`--${key}`));
       if (saved) UI.applyThemeVars(root, saved.vars);
-      else if (safeTheme === 'custom') UI.applyThemeVars(root);
+      else if (safeTheme === 'custom') UI.applyThemeVars(root, UI.currentThemeVars('custom'));
+      else UI.applyTextOutlineVars(root, UI.currentThemeVars(safeTheme));
     },
 
     companyContextOk() {
@@ -6581,7 +9016,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return Company.stockWarnings(UI.state).map((item) => {
         const basis = item.warningMode === 'amount' ? `${Number(item.warningAmount || 0).toLocaleString()} qty` : `${item.warningPercent || 10}%`;
         const service = item.label || item.name || 'Service';
-        return { type: 'stock', severity: 'danger', service, title: `Low stock: ${service}`, text: `${service}: ${Number(item.inStock || 0).toLocaleString()} in stock, warning at ${basis}`, action: 'open-stock-page' };
+        return { type: 'stock', severity: 'danger', service, title: `Low stock: ${service}`, text: `${service}: ${Utils.formatNumber(item.inStock)} in stock, warning at ${basis}`, action: 'open-stock-page' };
       });
     },
 
@@ -6857,10 +9292,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           tab: 'settings',
           selector: '.pp-actions',
           title: 'Window controls',
-          text: 'The top controls manage the shell: privacy mode, minimize, edit panel layout, reset UI, and popup or embedded mode.',
+          text: 'The top controls manage privacy mode, script updates, minimize, reset UI, and popup or embedded mode.',
           notes: [
             'PRV masks sensitive values for screenshots without deleting data.',
-            'Edit Panels lets you resize panels; Reset UI restores saved panel sizes and layout.',
+            'When GreasyFork has a newer release, an Update button appears beside PRV and opens its installer.',
+            'Reset UI restores the default window position and collapsed panels.',
             'Popup mode is script-only and should reconnect through Torn page changes.'
           ]
         },
@@ -6888,46 +9324,13 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         },
         {
           tab: 'settings',
-          selector: '[data-tour="sync-center"]',
-          title: 'Sync center order',
-          text: 'Use the sync center as your normal maintenance checklist. Each button is one explicit user action.',
+          selector: '[data-tour="sync-all"]',
+          title: 'Sync all',
+          text: 'Sync all refreshes the normal day-to-day company data in one action.',
           notes: [
-            'Recommended first setup: Check key, Sync business, Sync employees, Sync latest news, Fetch older news, Sync training log, Sync past staff, Sync services sold.',
-            'Freshness warnings turn sync buttons yellow or red based on your notification settings.',
-            'Staff-card log sync stays inside each card because it targets one employee at a time.'
-          ]
-        },
-        {
-          tab: 'settings',
-          selector: '[data-tour="sync-business"]',
-          title: 'Sync business',
-          text: 'Sync business pulls profile, detailed, stock, and employees in one company request.',
-          notes: [
-            'It updates rating, type, director, employee count, storage, funds, company health bars, stock rows, and staff effectiveness data.',
-            'Company type controls business-specific UI such as racing details for Mechanic Shop and Car Dealership.',
-            'Training setup auto-detects company rating and Trainer bonus from this synced context.'
-          ]
-        },
-        {
-          tab: 'settings',
-          selector: '[data-tour="sync-employees"]',
-          title: 'Sync employees',
-          text: 'Sync employees refreshes the live staff roster from Torn employee data.',
-          notes: [
-            'It updates stats, wages, roles, effectiveness, last action, merits, addiction and inactivity values.',
-            'Local contract type is preserved, so paid/sponsored choices do not reset to paid.',
-            'These synced values feed staff cards, wage suggestions, planner risk priority, and Balance wages.'
-          ]
-        },
-        {
-          tab: 'settings',
-          selector: '[data-tour="sync-news"]',
-          title: 'Sync latest news',
-          text: 'Sync latest news fetches recent company news and reclassifies it into timeline events.',
-          notes: [
-            'It detects hires, applications, leaves, fires, director changes, rating changes, funds, daily reports, and training news.',
-            'Daily reports feed Weekly Analytics and Balance.',
-            'Training news can later be converted into local training log rows.'
+            'It refreshes business details, the authoritative employee roster, stock, services sold, latest news, reports, and operating costs.',
+            'It also checks exact training, wage, and role actions when the API key has user-log permission.',
+            'Older-news and older-restock pagination remain separate history tools.'
           ]
         },
         {
@@ -6943,18 +9346,6 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         },
         {
           tab: 'settings',
-          selector: '[data-tour="sync-training-log"]',
-          title: 'Sync training log',
-          text: 'Sync training log combines company news with Torn\'s exact training-action log into structured local train records.',
-          notes: [
-            'Rows are linked by Torn user ID where possible, not just by name.',
-            'The action log prevents same-second trains from being collapsed by the company-news feed and requires Full/custom user log access.',
-            'Training counts feed STR and PTR columns based on each staff member contract type.',
-            'The Training log view groups recent days into pill-style daily entries.'
-          ]
-        },
-        {
-          tab: 'settings',
           selector: '[data-tour="sync-past-staff"]',
           title: 'Sync past staff',
           text: 'Sync past staff rebuilds old employee rows from stored timeline data and training records.',
@@ -6962,17 +9353,6 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             'It is useful after a full news backfill.',
             'Past staff cards are intentionally simpler than current staff cards.',
             'Tenure uses hire and left dates, with company founding date as a fallback when a hire date is missing.'
-          ]
-        },
-        {
-          tab: 'settings',
-          selector: '[data-tour="sync-stock"]',
-          title: 'Sync services sold',
-          text: 'Sync services sold refreshes stock/service sales from Torn stock data.',
-          notes: [
-            'It updates cost, RRP, price, in stock, on order, sold quantity, and sold worth.',
-            'Services with cost 0 are treated as non-restockable services.',
-            'Restockable products drive low-stock alerts, storage planning, and service graphs.'
           ]
         },
         {
@@ -7058,7 +9438,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           title: 'Training ledger summary',
           text: 'The top ledger summary recalculates local training totals as orders change.',
           notes: [
-            'Paid orders are FIFO by order ID and date.',
+            'Bought trains use the FIFO, equal split, or oldest/next-buyer allocation selected in Settings.',
             'Used/given counts feed remaining trains and schedule demand.',
             'Done and Paid switches update the order state without editing the read-only order details.'
           ]
@@ -7204,11 +9584,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           tab: 'data',
           selector: '[data-tour="company-workspaces"]',
           title: 'Company workspaces',
-          text: 'Company workspaces let one director manage multiple companies without overwriting local history.',
+          text: 'Company workspaces keep each verified current company separate without overwriting historical cloud data.',
           notes: [
-            'Upload current company before switching away.',
+            'The script verifies the current Torn company automatically before loading or syncing.',
             'Each workspace keeps its own ledger, staff history, analytics, and settings.',
-            'Switching restores that company snapshot into the active script state.'
+            'A historical workspace becomes available again only after the account rejoins that company as its director.'
           ]
         },
         {
@@ -7479,6 +9859,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
 
     timelinePage() {
       const state = UI.state;
+      if (state.ui.timelineEnabled === false) {
+        return `<div class="pp-grid"><section class="pp-panel"><div class="pp-head"><div><h2>Company timeline disabled</h2><p>Company-news history is not loaded or processed at startup.</p></div></div><div class="pp-content"><p class="pp-note">Your saved history is unchanged. Enable <strong>Load timeline at startup</strong> in Settings and refresh the page to use it again.</p></div></section></div>`;
+      }
       const weeks = UI.filteredAnalytics(Timeline.compareWeeks(UI.visibleAnalyticsWeeks()));
       const events = Timeline.accessEvents(state.staff.timeline || [], state);
       return `
@@ -7519,9 +9902,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.saveRender();
         return;
       }
-      const scroll = UI.scrollSnapshot(root || UI.currentRoot());
+      const scroll = UI.scrollSnapshot(root || UI.currentRoot()).filter((item) => item.selector !== '.pp-timeline');
       const events = Timeline.accessEvents(UI.state.staff.timeline || [], UI.state);
       container.innerHTML = `${UI.newsSyncStatus()}${UI.timelineList(UI.filteredTimeline(events))}`;
+      UI.bindTimelinePaging(root || UI.currentRoot());
       UI.restoreScroll(root || UI.currentRoot(), scroll);
     },
 
@@ -7579,17 +9963,76 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
 
     timelineList(events) {
       if (!events.length) return '<div class="pp-empty">No company news synced yet. Use the button above when you want to pull news from Torn.</div>';
-      const colors = { hire: '#46c58f', application: '#d8a545', left: '#d95d5d', fired: '#d95d5d', director: '#f4d35e', rating: '#8ab4f8', daily_report: '#c0a2ff', weekly_report: '#c0a2ff', training: '#46c58f', role_change: '#00c6ff', withdraw: '#d8a545', deposit: '#8ab4f8', wage: '#f4d35e', funds: '#d8a545', other: '#9aa0a6' };
       const grouped = UI.state.ui.timelineGrouped !== false;
-      const rows = grouped ? Timeline.collapseTimelineRows(events) : events.slice();
+      const rows = (grouped ? Timeline.collapseTimelineRows(events) : events.slice()).sort((a, b) => Utils.int(b.timestamp, 0) - Utils.int(a.timestamp, 0));
       const eventCount = events.length;
       const rowCount = rows.length;
-      const note = grouped
-        ? (rowCount === eventCount
-          ? `Showing ${Utils.formatNumber(eventCount)} matching timeline event${eventCount === 1 ? '' : 's'} in grouped view.`
-          : `Showing ${Utils.formatNumber(rowCount)} grouped timeline row${rowCount === 1 ? '' : 's'} from ${Utils.formatNumber(eventCount)} matching event${eventCount === 1 ? '' : 's'}. Switch to Raw to see every event row.`)
-        : `Showing all ${Utils.formatNumber(eventCount)} matching timeline event${eventCount === 1 ? '' : 's'} in raw view.`;
-      return `<div class="pp-note" style="margin-bottom:8px">${note}</div><div class="pp-timeline">${rows.map((event) => {
+      const visibleRows = rows.slice(0, 50);
+      UI.pendingTimelineRows = rows;
+      const note = `${grouped ? 'Grouped' : 'Raw'} view (${Utils.formatNumber(eventCount)} matching events). All history is retained.`;
+      return `<div class="pp-note" style="margin-bottom:8px">${note}</div><div class="pp-timeline" data-timeline-rows>${UI.timelineRowsHtml(visibleRows)}<div class="mh-toolbar" data-timeline-more><span class="mh-muted" data-timeline-count>Showing ${visibleRows.length} of ${Utils.formatNumber(rowCount)} rows.</span> <button class="pp-btn mh-button" type="button" data-action="timeline-more"${visibleRows.length >= rowCount ? ' hidden' : ''}>Load next 50</button></div></div>`;
+    },
+
+    pagedTableBody(id, rows, renderRow, columns, filterKey) {
+      // Save only presentation progress, never truncate the underlying data or exports.
+      UI.rowBatchViews = UI.rowBatchViews || new Map();
+      UI.pendingRowBatches = UI.pendingRowBatches || new Map();
+      const viewKey = JSON.stringify([UI.state.settings.userId, UI.state.settings.companyId, filterKey || '', UI.state.ui.tableSorts && UI.state.ui.tableSorts[id] || {}]);
+      const previous = UI.rowBatchViews.get(id);
+      const count = Math.min(rows.length, previous && previous.key === viewKey ? Math.max(50, previous.count) : 50);
+      const batch = { id, key: viewKey, rows, renderRow, count };
+      UI.rowBatchViews.set(id, { key: viewKey, count });
+      UI.pendingRowBatches.set(id, batch);
+      const more = rows.length > 50 ? `<tr data-row-batch-more><td colspan="${columns}" data-mh-table-part="cell"><div class="mh-toolbar"><span class="mh-muted" data-row-batch-count aria-live="polite">Showing ${Utils.formatNumber(count)} of ${Utils.formatNumber(rows.length)} rows.</span> <button class="pp-btn mh-button" type="button" data-action="table-more"${count >= rows.length ? ' hidden' : ''}>Load next 50</button></div></td></tr>` : '';
+      return `<tbody data-row-batch="${Utils.esc(id)}" data-mh-table-part="body">${rows.slice(0, count).map(renderRow).join('')}${more}</tbody>`;
+    },
+
+    bindRowBatches(root) {
+      (root.__ppcisRowObservers || []).forEach((observer) => observer.disconnect());
+      root.__ppcisRowObservers = [];
+      root.querySelectorAll('[data-row-batch]').forEach((body) => {
+        const batch = UI.pendingRowBatches && UI.pendingRowBatches.get(body.dataset.rowBatch);
+        if (!batch) return;
+        body.__ppcisRowBatch = batch;
+        const sentinel = body.querySelector('[data-row-batch-more]');
+        const scroller = body.closest('.pp-wrap');
+        if (!sentinel || !scroller) return;
+        scroller.dataset.rowBatchScroll = '';
+        const Observer = root.ownerDocument.defaultView.IntersectionObserver;
+        if (!Observer || batch.count >= batch.rows.length) return;
+        const observer = new Observer((entries) => {
+          if (body.isConnected && entries.some((entry) => entry.isIntersecting)) UI.loadMoreTable(body);
+        }, { root: scroller, threshold: 0.1 });
+        batch.observer = observer;
+        root.__ppcisRowObservers.push(observer);
+        observer.observe(sentinel);
+      });
+    },
+
+    loadMoreTable(body) {
+      const batch = body && body.__ppcisRowBatch;
+      if (!batch || batch.count >= batch.rows.length) return;
+      const sentinel = body.querySelector('[data-row-batch-more]');
+      const scroller = body.closest('.pp-wrap');
+      const scrollTop = scroller.scrollTop;
+      const end = Math.min(batch.count + 50, batch.rows.length);
+      const html = batch.rows.slice(batch.count, end).map((row, index) => batch.renderRow(row, batch.count + index)).join('');
+      sentinel.insertAdjacentHTML('beforebegin', html);
+      scroller.scrollTop = scrollTop;
+      batch.count = end;
+      UI.rowBatchViews.set(batch.id, { key: batch.key, count: end });
+      sentinel.querySelector('[data-row-batch-count]').textContent = `Showing ${Utils.formatNumber(end)} of ${Utils.formatNumber(batch.rows.length)} rows.`;
+      if (end >= batch.rows.length) {
+        sentinel.querySelector('[data-action="table-more"]').hidden = true;
+        if (batch.observer) batch.observer.disconnect();
+      }
+      // Include the table header so column-based masking also covers small numeric values.
+      UI.applyPrivacy(scroller);
+    },
+
+    timelineRowsHtml(rows) {
+      const colors = { hire: '#46c58f', application: '#d8a545', left: '#d95d5d', fired: '#d95d5d', director: '#f4d35e', rating: '#8ab4f8', daily_report: '#c0a2ff', weekly_report: '#c0a2ff', training: '#46c58f', role_change: '#00c6ff', withdraw: '#d8a545', deposit: '#8ab4f8', wage: '#f4d35e', funds: '#d8a545', other: '#9aa0a6' };
+      return rows.map((event) => {
         const displayType = event.displayType || Timeline.displayType(event);
         const displayEvent = displayType === event.type ? event : Object.assign({}, event, { type: displayType, category: displayType, playerName: '' });
         return `
@@ -7598,7 +10041,43 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           <strong>${Utils.esc(UI.eventLabel(displayEvent))}${displayEvent.playerName && displayEvent.type !== 'training' ? ` - ${Utils.esc(displayEvent.playerName)}` : ''}</strong>
           <span>${Utils.safeNewsHtml(Store.eventText(event) || event.text || event.plainText)}</span>
         </article>`;
-      }).join('')}</div>`;
+      }).join('');
+    },
+
+    bindTimelinePaging(root) {
+      if (root.__ppcisTimelineObserver) root.__ppcisTimelineObserver.disconnect();
+      root.__ppcisTimelineObserver = null;
+      const container = root.querySelector('[data-timeline-content]');
+      const sentinel = container && container.querySelector('[data-timeline-more]');
+      if (!sentinel) return;
+      const rows = UI.pendingTimelineRows || [];
+      container.__ppcisTimeline = { rows, count: Math.min(50, rows.length) };
+      const Observer = root.ownerDocument.defaultView.IntersectionObserver;
+      if (!Observer || rows.length <= 50) return;
+      const observer = new Observer((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) UI.loadMoreTimeline(root);
+      }, { root: container.querySelector('[data-timeline-rows]'), threshold: 0.1 });
+      root.__ppcisTimelineObserver = observer;
+      observer.observe(sentinel);
+    },
+
+    loadMoreTimeline(root) {
+      const container = root && root.querySelector('[data-timeline-content]');
+      const paging = container && container.__ppcisTimeline;
+      if (!paging || paging.count >= paging.rows.length) return;
+      const next = paging.rows.slice(paging.count, paging.count + 50);
+      const scroller = container.querySelector('[data-timeline-rows]');
+      const scrollTop = scroller.scrollTop;
+      container.querySelector('[data-timeline-more]').insertAdjacentHTML('beforebegin', UI.timelineRowsHtml(next));
+      // Keep the reader on the existing rows instead of anchoring to the moved sentinel.
+      scroller.scrollTop = scrollTop;
+      paging.count += next.length;
+      container.querySelector('[data-timeline-count]').textContent = `Showing ${Utils.formatNumber(paging.count)} of ${Utils.formatNumber(paging.rows.length)} rows.`;
+      if (paging.count >= paging.rows.length) {
+        container.querySelector('[data-action="timeline-more"]').hidden = true;
+        if (root.__ppcisTimelineObserver) root.__ppcisTimelineObserver.disconnect();
+      }
+      UI.applyPrivacy(container);
     },
 
     newsSyncStatus() {
@@ -7660,7 +10139,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
                 <th>${UI.tableSortHeader('analytics', 'vsAverageIncome', '&Delta; AT Profits')}</th>
              </tr>
            </thead>
-        <tbody>${rows.map((week, index) => UI.analyticsWeekRows(week, index)).join('')}</tbody>
+        ${UI.pagedTableBody('analytics', rows, (week, index) => UI.analyticsWeekRows(week, index), 11, UI.state.ui.analyticsYear)}
       </table></div>`;
     },
 
@@ -7808,21 +10287,6 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return date.toISOString().slice(0, 10);
     },
 
-    stockSnapshotForDate(dateText) {
-      const histories = (UI.state.company.stockHistory || [])
-        .filter((snapshot) => Utils.dayKey(snapshot.at) === dateText)
-        .sort((a, b) => Utils.dateTimestamp(b.at) - Utils.dateTimestamp(a.at));
-      const latest = histories[0];
-      if (!latest) return null;
-      const costByKey = new Map((UI.state.company.stock.items || []).map((item) => [String(item.key), Utils.num(item.cost, 0)]));
-      return (latest.items || []).reduce((summary, item) => {
-        const cost = costByKey.get(String(item.key)) || 0;
-        summary.stockWorth += Utils.num(item.soldWorth, 0);
-        summary.restockCost += Utils.num(item.onOrder, 0) * cost;
-        return summary;
-      }, { stockWorth: 0, restockCost: 0 });
-    },
-
     dailyWageTotal() {
       if (UI.state.ui.dailyBalanceIncludeWages === false) return 0;
       const staff = Company.staffEmployees(UI.state.staff.current || [], UI.state.company.profile.directorId || UI.state.settings.userId || '');
@@ -7858,51 +10322,152 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     balanceStaffPool() {
       const profile = UI.state.company.profile || {};
       const directorId = profile.directorId || UI.state.settings.userId || '';
+      const snapshots = Store.normaliseEmployeeDailyHistory(UI.state.staff.efficiencyHistory || []);
+      const coverage = UI.state.company.staffLogSync && UI.state.company.staffLogSync.wageHistory || {};
+      const covered = coverage.complete === true && coverage.companyId === String(UI.state.settings.companyId || profile.id || '') && coverage.userId === String(UI.state.settings.userId || '');
       return Company.staffEmployees(Company.dedupePeople([]
-        .concat(UI.state.staff.current || [])
+        .concat(profile.employees || [])
         .concat(UI.state.staff.past || [])
-        .concat(profile.employees || [])), directorId).map((person) => {
+        .concat(UI.state.staff.current || [])), directorId).map((person) => {
           const wageHistory = Array.isArray(person && person.wageHistory)
             ? person.wageHistory.slice().sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at))
             : [];
           const wage = Utils.num(person && person.wage, 0);
-          const wageKnown = !!(person && person.wageFromApi) || wage > 0 || !!wageHistory.length;
+          const wageKnown = !!(person && person.wageFromApi);
+          const startTs = Utils.dateTimestamp(UI.personHireValue(person) || Company.employmentStart(person));
+          const storedLeftTs = Utils.dateTimestamp(UI.personLeftValue(person) || person && (person.leftDate || person.leftTimestamp));
+          const exactLeftTs = Timeline.personEventTimestamp(UI.state, person, ['left', 'fired'], 'last');
+          const usableExactLeftTs = exactLeftTs && (!startTs || exactLeftTs >= startTs) ? exactLeftTs : 0;
           return Object.assign({}, person, {
-            _balanceStartTs: Utils.dateTimestamp(UI.personHireValue(person) || Company.employmentStart(person)),
-            _balanceLeftTs: Utils.dateTimestamp(UI.personLeftValue(person) || person && (person.leftDate || person.leftTimestamp)),
+            _balanceStartTs: startTs,
+            _balanceLeftTs: usableExactLeftTs || storedLeftTs,
+            _balanceExactLeftTs: usableExactLeftTs,
             _balanceWage: wageKnown ? wage : 0,
             _balanceWageKnown: wageKnown,
+            _balanceWageObservedAt: person.currentRosterObservedAt || '',
+            _balanceWageSnapshots: snapshots.filter((row) => row.userId === String(person.id || person.userId || '')),
+            _balanceWageHistoryThrough: covered ? Utils.num(coverage.through, 0) : 0,
             _balanceWageHistory: wageHistory
           });
         });
     },
     balancePersonActiveOn(person, date) {
-      const dayStart = Utils.dateTimestamp(`${date}T00:00:00`);
-      const dayEnd = Utils.dateTimestamp(`${date}T23:59:59`);
+      const dayEnd = Utils.dateTimestamp(`${date}T18:10:00Z`);
       const started = Utils.int(person && person._balanceStartTs, 0);
       const left = Utils.int(person && person._balanceLeftTs, 0);
-      if (started && started > dayEnd) return false;
-      if (left && left < dayStart) return false;
-      if (!started && left && left < dayEnd) return false;
+      if (started && started >= dayEnd) return false;
+      if (left && left < dayEnd) return false;
       return true;
     },
-    balancePersonWageOn(person, date) {
-      const at = Utils.dateTimestamp(`${date}T23:59:59`);
-      const history = Array.isArray(person && person._balanceWageHistory) ? person._balanceWageHistory : [];
-      if (!person || (!person._balanceWageKnown && !history.length)) return 0;
-      let wage = Utils.num(person && person._balanceWage, 0);
-      if (history.length) wage = Utils.num(history[0].previousWage, wage);
-      history.forEach((row) => {
-        if (Utils.dateTimestamp(row.at) <= at) wage = Utils.num(row.newWage, wage);
+    balancePersonWageAcrossSingleMissedDay(person, date, history, observations) {
+      // Bridge only one missing company day, using matching per-employee
+      // observations on both sides and wage logs that cover the later one.
+      const at = Utils.dateTimestamp(`${date}T18:10:00Z`);
+      const through = Utils.num(person && person._balanceWageHistoryThrough, 0);
+      if (!at || !through) return null;
+      const previousDay = Utils.addDays(date, -1);
+      const nextDay = Utils.addDays(date, 1);
+      let previous = null;
+      let next = null;
+      (observations || []).forEach((row) => {
+        const observed = Utils.dateTimestamp(row && row.observedAt);
+        const wage = Utils.num(row && row.wage, null);
+        if (!observed || wage === null || Utils.tctCalculationInProgress(observed * 1000)) return;
+        const companyDay = Utils.tctCompanyDayKey(observed * 1000);
+        if (observed < at && companyDay === previousDay && (!previous || observed > previous.observed)) previous = { observed, wage };
+        if (observed >= at && companyDay === nextDay && (!next || observed < next.observed)) next = { observed, wage };
       });
+      if (!previous) return null;
+      const started = Utils.num(person && person._balanceStartTs, 0);
+      const left = Utils.num(person && person._balanceLeftTs, 0);
+      const exactLeft = Utils.num(person && person._balanceExactLeftTs, 0);
+      let evidenceEnd = 0;
+      if (next) {
+        if (previous.wage !== next.wage || (left && left <= next.observed)) return null;
+        evidenceEnd = next.observed;
+      } else if (exactLeft > at && Utils.tctCompanyDayKey(exactLeft * 1000) === nextDay) {
+        // A precise departure after this close replaces the otherwise
+        // impossible following snapshot. Complete wage logs must cover the
+        // departure and show no intervening change.
+        evidenceEnd = exactLeft;
+      } else {
+        return null;
+      }
+      if (through < evidenceEnd || (started && started > previous.observed)) return null;
+      const changedBetween = (history || []).some((row) => {
+        const changed = Utils.dateTimestamp(row && row.at);
+        return changed > previous.observed && changed <= evidenceEnd;
+      });
+      return changedBetween ? null : previous.wage;
+    },
+    balancePersonWageOn(person, date) {
+      const at = Utils.dateTimestamp(`${date}T18:10:00Z`);
+      const started = Utils.num(person && person._balanceStartTs, 0);
+      const history = (Array.isArray(person && person._balanceWageHistory) ? person._balanceWageHistory : [])
+        .filter((row) => !started || Utils.dateTimestamp(row.at) >= started);
+      if (!person) return null;
+      // A date-only legacy change cannot say which side of closing it happened.
+      if (history.some((row) => String(row.at) === date)) return null;
+      // A known join is a $0 anchor, but absence of changes is only evidence
+      // after every available hire/wage page has been retrieved for this account.
+      const through = Utils.num(person._balanceWageHistoryThrough, 0);
+      const covered = started && through >= Math.min(at, Math.floor(Date.now() / 1000));
+      let wage = covered ? 0 : history.length && Utils.num(history[0].previousWage, null) === 0 ? 0 : null;
+      let evidenceAt = 0;
+      let nextChange = null;
+      for (const row of history) {
+        const changed = Utils.dateTimestamp(row.at);
+        if (changed && changed < at) {
+          wage = Utils.num(row.newWage, null);
+          evidenceAt = changed;
+        } else if (changed) {
+          nextChange = row;
+          break;
+        }
+      }
+      // A mismatching next "previous wage" exposes a missing change somewhere
+      // in this interval; its timing must not be guessed.
+      if (nextChange && wage !== Utils.num(nextChange.previousWage, null)) wage = null;
+      const currentObserved = Utils.dateTimestamp(person._balanceWageObservedAt);
+      if (!nextChange && covered && person._balanceWageKnown && currentObserved >= Math.max(started, evidenceAt) && currentObserved <= through && person._balanceWage !== wage) wage = null;
+      // Observations establish their company day. A same-calendar-day sync
+      // after closing can also recover that closing wage when logs cover the
+      // observation: undo every subsequent change instead of using tomorrow's pay.
+      const observations = (person._balanceWageSnapshots || []).slice();
+      if (person._balanceWageKnown && person._balanceWageObservedAt) observations.push({ observedAt: person._balanceWageObservedAt, wage: person._balanceWage });
+      observations.forEach((row) => {
+        const observed = Utils.dateTimestamp(row.observedAt);
+        if (row.wage !== null && row.wage !== undefined && observed && observed < at && observed >= evidenceAt && Utils.tctCompanyDayKey(new Date(observed * 1000)) === date && !Utils.tctCalculationInProgress(new Date(observed * 1000))) {
+          wage = Utils.num(row.wage, null);
+          evidenceAt = observed;
+        } else if (row.wage !== null && row.wage !== undefined && observed >= at && through >= observed && Utils.dayKey(observed) === date) {
+          let closingWage = Utils.num(row.wage, null);
+          const laterChanges = history.filter((change) => {
+            const changed = Utils.dateTimestamp(change.at);
+            return changed >= at && changed <= observed;
+          });
+          for (const change of laterChanges.slice().reverse()) {
+            if (closingWage === null || closingWage !== Utils.num(change.newWage, null)) {
+              closingWage = null;
+              break;
+            }
+            closingWage = Utils.num(change.previousWage, null);
+          }
+          wage = closingWage;
+        }
+      });
+      if (wage === null) wage = UI.balancePersonWageAcrossSingleMissedDay(person, date, history, observations);
       return wage;
     },
     dailyWageTotalOn(date, context, options) {
       if (!(options && options.force) && UI.state.ui.dailyBalanceIncludeWages === false) return 0;
       const staff = context && context.staff ? context.staff : UI.balanceStaffPool();
-      return staff
-        .filter((person) => UI.balancePersonActiveOn(person, date))
-        .reduce((sum, person) => sum + UI.balancePersonWageOn(person, date), 0);
+      const wages = staff.filter((person) => UI.balancePersonActiveOn(person, date))
+        .map((person) => UI.balancePersonWageOn(person, date));
+      return !wages.length || wages.some((wage) => wage === null) ? null : wages.reduce((sum, wage) => sum + wage, 0);
+    },
+    wageHistoryGapOn(date, context) {
+      return context.staff.some((person) => UI.balancePersonActiveOn(person, date) && person._balanceWageHistory.length && UI.balancePersonWageOn(person, date) === null);
     },
     balanceRatingOn(date, context) {
       const at = Utils.dateTimestamp(`${date}T23:59:59`);
@@ -7973,7 +10538,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const known = detailed.advertisingBudgetKnown === true || budget > 0;
       if (budget === 0 && !known) return 0;
       const at = String(observedAt || detailed.lastSynced || Utils.nowIso()).trim() || Utils.nowIso();
-      const date = Utils.dateInput(at) || Utils.todayInput();
+      const observedTimestamp = Utils.dateTimestamp(at);
+      const date = observedTimestamp ? Utils.tctCompanyDayKey(observedTimestamp * 1000) : Utils.todayInput();
       UI.state.company.adBudgetHistory = Store.mergeAdBudgetHistory(UI.state.company.adBudgetHistory || [], [{
         date,
         observedAt: at,
@@ -7988,20 +10554,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     operatingCostHistoryForApi() {
       return Store.normaliseOperatingCostHistory(UI.state.company.operatingCostHistory || [])
-        .filter((row) => row.wagesKnown || row.adBudgetKnown);
+        .filter((row) => row.wagesKnown || row.wagesInvalidated || row.adBudgetKnown);
     },
     captureOperatingCostHistory(source) {
       UI.renderMemo = {};
       const context = { staff: UI.balanceStaffPool() };
       const dates = new Set(UI.reportDailyRows().filter((row) => row && row.hasReport && row.date <= Utils.todayInput()).map((row) => row.date));
       dates.add(Utils.todayInput());
-      const rows = Array.from(dates).map((date) => {
-        const adBudget = UI.balanceAdBudgetOn(date);
+      const budgets = Store.normaliseAdBudgetHistory(UI.state.company.adBudgetHistory || []).sort((a,b) => a.date.localeCompare(b.date));
+      let budgetIndex = 0;
+      let adBudget = null;
+      const observedAt = Utils.nowIso();
+      const rows = Array.from(dates).sort().map((date) => {
+        while (budgetIndex < budgets.length && budgets[budgetIndex].date <= date) adBudget = budgets[budgetIndex++].advertisingBudget;
+        const wages = UI.dailyWageTotalOn(date, context, { force: true });
         return {
           date,
-          observedAt: Utils.nowIso(),
-          wages: UI.dailyWageTotalOn(date, context, { force: true }),
-          wagesKnown: context.staff.some((person) => person && person._balanceWageKnown),
+          observedAt,
+          wages,
+          wagesKnown: wages !== null,
+          wagesInvalidated: wages === null && UI.wageHistoryGapOn(date, context),
+          wageEvidenceVersion: 3,
           adBudget: adBudget === null ? 0 : adBudget,
           adBudgetKnown: adBudget !== null,
           source: source || 'daily-operating-snapshot'
@@ -8028,23 +10601,37 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           .sort((a, b) => Utils.int(b.timestamp, 0) - Utils.int(a.timestamp, 0))
       };
       const savedCosts = new Map(Store.normaliseOperatingCostHistory(UI.state.company.operatingCostHistory || []).map((row) => [row.date, row]));
-      const rows = UI.reportDailyRows().map((row) => {
+      const restockCosts = Company.restockCosts(UI.state);
+      const reports = new Map(UI.reportDailyRows().map((row) => [row.date, row]));
+      const cutoff = UI.historyCutoffUnix();
+      restockCosts.byDate.forEach((cost, date) => {
+        if (!reports.has(date) && date <= Utils.todayInput() && Utils.dateTimestamp(`${date}T18:10:00Z`) > cutoff) {
+          reports.set(date, { date, timestamp: Utils.dateTimestamp(date), income: 0, customers: 0, hasReport: false });
+        }
+      });
+      const rows = Array.from(reports.values()).map((row) => {
         const saved = savedCosts.get(row.date);
         const calculatedWages = UI.dailyWageTotalOn(row.date, context);
         const wages = UI.state.ui.dailyBalanceIncludeWages === false
           ? 0
-          : (saved && saved.wagesKnown ? Utils.num(saved.wages, 0) : calculatedWages);
+          : (calculatedWages !== null ? calculatedWages : (saved && saved.wagesKnown && !UI.wageHistoryGapOn(row.date, context) ? Utils.num(saved.wages, 0) : null));
         const observedAdBudget = UI.balanceAdBudgetOn(row.date);
-        const adBudget = saved && saved.adBudgetKnown ? Utils.num(saved.adBudget, 0) : observedAdBudget;
+        // Ad-budget history is the canonical timeline. Saved operating rows
+        // are derived snapshots and may contain the old calendar-day bug.
+        const adBudget = observedAdBudget !== null
+          ? observedAdBudget
+          : (saved && saved.adBudgetKnown ? Utils.num(saved.adBudget, 0) : null);
         const rating = UI.balanceRatingOn(row.date, context);
+        const restock = Company.restockCostOn(row.date, restockCosts);
         return Object.assign({}, row, {
           wages,
+          wagesKnown: wages !== null,
           adBudget: adBudget === null ? 0 : adBudget,
           adBudgetKnown: adBudget !== null,
           rating,
           ratingKnown: !!rating,
-          profit: row.hasReport ? row.income - wages - (adBudget || 0) : 0
-        });
+          profit: !row.hasReport ? 0 : wages !== null ? row.income - wages - (adBudget || 0) - restock.restockCost : null
+        }, restock);
       }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
       if (UI.renderMemo) UI.renderMemo.dailyBalanceRows = rows;
       return rows;
@@ -8079,6 +10666,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         </select>
         <label class="pp-note pp-checkline" title="When off, Balance treats wages as $0 without deleting synced employee wages."><input type="checkbox" data-ui-check="dailyBalanceIncludeWages" ${includeWages ? 'checked' : ''}> Use wages</label>
         <button class="pp-btn" type="button" data-action="rebuild-balance" title="Rebuild Balance from stored company news reports">Rebuild balance</button>
+        ${UI.restockSyncControls()}
       </div>`;
     },
 
@@ -8091,11 +10679,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         customers: (row) => Utils.num(row.customers, 0),
         wages: (row) => Utils.num(row.wages, 0),
         adBudget: (row) => Utils.num(row.adBudget, 0),
+        restockCost: (row) => Utils.num(row.restockCost, 0),
         profit: (row) => Utils.num(row.profit, 0),
         rating: (row) => Utils.int(row.rating, 0)
       }, 'date', 'desc');
       return `${UI.dailyBalanceControls(windowRows)}
-        <div class="pp-wrap" style="margin-top:10px"><table class="pp-table pp-balance-table">
+        <div class="pp-wrap" style="margin-top:10px"><table class="pp-table pp-balance-table" data-mh-component="table">
           <thead><tr>
             <th>#</th>
             <th>${UI.tableSortHeader('dailyBalance', 'date', 'Date')}</th>
@@ -8103,24 +10692,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             <th>${UI.tableSortHeader('dailyBalance', 'customers', 'Customers')}</th>
             <th>${UI.tableSortHeader('dailyBalance', 'wages', 'Wages')}</th>
             <th>${UI.tableSortHeader('dailyBalance', 'adBudget', 'Ad Budget')}</th>
+            <th data-mh-table-part="head">${UI.tableSortHeader('dailyBalance', 'restockCost', 'Restocking')}</th>
             <th>${UI.tableSortHeader('dailyBalance', 'profit', 'Profit')}</th>
             <th>${UI.tableSortHeader('dailyBalance', 'rating', 'Company Rating')}</th>
           </tr></thead>
-          <tbody>${rows.map((row, index) => {
+          ${UI.pagedTableBody('dailyBalance', rows, (row, index) => {
             const hasReport = row.hasReport;
             return `<tr>
               <td>${index + 1}</td>
               <td>${Utils.esc(Utils.dateShort(row.date))}</td>
               <td>${hasReport ? Utils.money(row.income) : '-'}</td>
               <td>${hasReport ? Number(row.customers || 0).toLocaleString() : '-'}</td>
-              <td>${hasReport ? Utils.money(row.wages) : '-'}</td>
+              <td title="Dated wage evidence only; sync staff wage history to fill missing dates.">${hasReport && row.wagesKnown ? Utils.money(row.wages) : '-'}</td>
               <td>${hasReport && row.adBudgetKnown ? Utils.money(row.adBudget) : '-'}</td>
-              <td>${hasReport ? UI.deltaMoney(row.profit) : '-'}</td>
+              <td data-mh-table-part="cell">${row.restockCostKnown || row.restockCost ? Utils.money(row.restockCost) + (row.restockCostKnown ? '' : '*') : '-'}</td>
+              <td title="${!row.wagesKnown ? 'Profit unavailable: historical wages are unknown.' : row.restockCostKnown ? 'Includes synced stock purchases.' : 'Partial profit: restocking history is not fully synced for this day.'}">${hasReport && row.wagesKnown ? UI.deltaMoney(row.profit) + (row.restockCostKnown ? '' : '*') : '-'}</td>
               <td>${row.ratingKnown ? `${Utils.esc(row.rating)} / 10` : '-'}</td>
             </tr>`;
-          }).join('')}</tbody>
+          }, 9, `${UI.state.ui.dailyBalanceMode}:${UI.state.ui.dailyBalanceStart}`)}
         </table></div>
-        <p class="pp-note">Income and customers come from daily company report rows. ${UI.state.ui.dailyBalanceIncludeWages === false ? 'Wages are disabled for Balance, so profit treats wages as $0.' : 'Wages use current synced employee wages and saved wage history only; estimates are not included.'} Advertising budget uses dated Business Profile sync history; dates before the first observed budget stay blank. Rating uses dated news history where available.</p>`;
+        <p class="pp-note">Income and customers come from daily company report rows. ${UI.state.ui.dailyBalanceIncludeWages === false ? 'Wages are disabled for Balance, so profit treats wages as $0.' : 'Wages use dated staff wage-change logs and API observations, grouped at 18:10 TCT. Current wages are never backfilled into older dates. Unknown wages and their profit stay blank; use Sync all (and older staff logs where needed) to recover history. Recorded $0 wages remain $0.'} Advertising budget uses dated Business Profile sync history; dates before the first observed budget stay blank. Rating uses dated news history where available.</p>
+        <p class="pp-note">Restocking deducts each purchase once using Torn stock-order log costs and the 18:10 TCT company-day boundary. Sync restock costs requires a Full Access key or user log permission; load older pages to fill history. Only orders in the syncing account's log are available. * Restocking history is incomplete; profit subtracts known purchases only. Pending and suggested orders are not charged again.</p>`;
     },
 
     dailyGraphRows() {
@@ -8141,13 +10733,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const date = new Date(`${row.date}T12:00:00`);
         const weekInfo = Utils.isoWeekInfo(date);
         const key = `${weekInfo.year}-${weekInfo.week}`;
-        const existing = grouped.get(key) || { week: weekInfo.week, year: weekInfo.year, timestamp: Utils.dateTimestamp(row.date), income: 0, customers: 0, wages: 0, adBudget: 0, profit: 0 };
+        const existing = grouped.get(key) || { week: weekInfo.week, year: weekInfo.year, timestamp: Utils.dateTimestamp(row.date), income: 0, customers: 0, wages: 0, adBudget: 0, restockCost: 0, profit: 0 };
         existing.timestamp = Math.max(existing.timestamp, Utils.dateTimestamp(row.date));
         existing.income += Utils.num(row.income, 0);
         existing.customers += Utils.num(row.customers, 0);
-        existing.wages += Utils.num(row.wages, 0);
+        existing.wages = existing.wages === null || row.wages === null ? null : existing.wages + Utils.num(row.wages, 0);
         existing.adBudget += Utils.num(row.adBudget, 0);
-        existing.profit += Utils.num(row.profit, 0);
+        existing.restockCost += Utils.num(row.restockCost, 0);
+        existing.profit = existing.profit === null || row.profit === null ? null : existing.profit + Utils.num(row.profit, 0);
         grouped.set(key, existing);
       });
       return Array.from(grouped.values()).sort((a, b) => a.timestamp - b.timestamp).slice(-12);
@@ -8158,9 +10751,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return [
         { key: 'income', label: 'Income', axis: 'money', color: vars.graphIncome, value: (row) => Utils.num(row.income, 0), format: Utils.money, compact: Utils.compactMoney },
         { key: 'customers', label: 'Customers', axis: 'count', color: vars.graphCustomers, value: (row) => Utils.num(row.customers, 0), format: Utils.formatNumber, compact: Utils.compactNumber },
-        { key: 'wages', label: 'Wages', axis: 'money', color: vars.graphWages, value: (row) => Utils.num(row.wages, 0), format: Utils.money, compact: Utils.compactMoney },
+        { key: 'wages', label: 'Wages', axis: 'money', color: vars.graphWages, value: (row) => Utils.num(row.wages, null), format: Utils.money, compact: Utils.compactMoney },
         { key: 'adBudget', label: 'Ad Budget', axis: 'money', color: vars.graphAdBudget, value: (row) => Utils.num(row.adBudget, 0), format: Utils.money, compact: Utils.compactMoney },
-        { key: 'profit', label: 'Profit', axis: 'money', color: vars.graphProfit, value: (row) => Utils.num(row.profit, 0), format: Utils.money, compact: Utils.compactMoney }
+        { key: 'restockCost', label: 'Restocking', axis: 'money', color: vars.graphServices, value: (row) => Utils.num(row.restockCost, 0), format: Utils.money, compact: Utils.compactMoney },
+        { key: 'profit', label: 'Profit', axis: 'money', color: vars.graphProfit, value: (row) => Utils.num(row.profit, null), format: Utils.money, compact: Utils.compactMoney }
       ];
     },
 
@@ -8240,7 +10834,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const serviceRows = UI.serviceSoldGraphRows();
       const vars = UI.currentThemeVars();
       return [
-        { type: 'line', title: `${scaleLabel} operating performance`, note: `${scaleLabel} income, wages, ad budget, and profit share an adaptive money axis. Customers use the right-side count axis.`, rows: UI.performanceGraphRows(scale), series: UI.activeGraphMetrics(), label: rowLabel, empty: 'Sync company news to build performance graphs.' },
+        { type: 'line', title: `${scaleLabel} operating performance`, note: `${scaleLabel} income, wages, ad budget, restocking, and profit share an adaptive money axis. Profit includes known purchases only; see Balance for history gaps. Customers use the right-side count axis.`, rows: UI.performanceGraphRows(scale), series: UI.activeGraphMetrics(), label: rowLabel, empty: 'Sync company news to build performance graphs.' },
         { type: 'bar', title: 'Services sold', note: 'Latest Torn stock snapshot totals by service type. Torn does not label the sold_amount period.', rows: serviceRows, value: (row) => Utils.num(row.sold, 0), label: (row) => UI.graphLabel(row.name), titleText: (row) => `${row.name}: ${Number(row.sold || 0).toLocaleString()} sold${row.worth ? ` / ${Utils.money(row.worth)} sold worth` : ''}`, format: Utils.formatNumber, color: vars.graphServices, empty: 'Use Sync services sold to pull the latest Torn stock snapshot. Torn does not label the sold_amount period.' }
       ];
     },
@@ -8318,14 +10912,15 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const values = rows.map((row) => series.value(row));
         const axis = axisFor(series);
         if (!axis) return '';
-        const points = values.map((value, index) => pointFor(value, axis.min, axis.max, index));
-        const path = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+        const points = values.map((value, index) => Number.isFinite(value) ? pointFor(value, axis.min, axis.max, index) : null);
+        const path = points.map((point, index) => point ? `${index && points[index - 1] ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}` : '').join(' ');
         const color = Utils.esc(series.color);
         const isCount = series.axis === 'count';
         const seriesClass = isCount ? ' is-count' : '';
         return `<g style="--series-color:${color}">
           <path class="pp-line-path${seriesClass}" d="${path}"></path>
           ${points.map((point, index) => {
+            if (!point) return '';
             const value = values[index];
             const skipCountLabel = isCount && points.length > 4 && index !== 0 && index !== points.length - 1 && index % 2;
             const labelY = isCount
@@ -8333,7 +10928,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
               : Math.max(15, point.y - 9 - (seriesIndex % 2) * 10);
             const title = `${series.label} ${slide.label(rows[index])}: ${series.format(value)}`;
             return `<circle class="pp-line-point${seriesClass}" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${isCount ? 3 : 4}"><title>${Utils.esc(title)}</title></circle>
-              ${skipCountLabel ? '' : `<text class="pp-line-label${seriesClass}" style="--series-color:${color};fill:var(--series-color)" x="${point.x.toFixed(1)}" y="${labelY.toFixed(1)}">${Utils.esc(series.compact(value))}</text>`}`;
+              ${skipCountLabel ? '' : `<text class="pp-line-label${seriesClass}" style="--series-color:${color};--label-outline:${UI.textOutlineColor(series.color)};fill:var(--series-color)" x="${point.x.toFixed(1)}" y="${labelY.toFixed(1)}">${Utils.esc(series.compact(value))}</text>`}`;
           }).join('')}
         </g>`;
       }).join('');
@@ -8385,7 +10980,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return `<div class="pp-grid">
         <section class="pp-panel" data-tour="daily-balance-graphs">
           <div class="pp-head">
-            <div><h2>Operating Balance</h2><p>Income, wages, ad spend, and profit from synced reports and dated company history.</p></div>
+            <div><h2>Operating Balance</h2><p>Income, wages, ad spend, restocking, and profit from synced reports and dated company history.</p></div>
           </div>
           <div class="pp-content">${UI.graphSlideshow()}</div>
         </section>
@@ -8403,6 +10998,33 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const visibleLedger = UI.visibleLedgerRows();
       const summary = Ledger.summary(visibleLedger, state.settings);
       const today = Utils.todayInput();
+      const plannerSupply = Planner.queueSupplyInfo(state, state.planner.startDate || today);
+      const ledgerTab = ['orders', 'add', 'done'].includes(state.ui.ledgerTab) ? state.ui.ledgerTab : 'orders';
+      state.ui.ledgerTab = ledgerTab;
+      const openCount = visibleLedger.filter((entry) => !Ledger.totals(entry, state.settings).done).length;
+      const doneCount = visibleLedger.length - openCount;
+      const addOrderForm = `
+        <div class="pp-table-title"><span>Add training order</span><span class="pp-note">Use this for no-message transfers, corrections, or an order bought for somebody other than the sender.</span></div>
+        <form data-ledger-form class="pp-form pp-ledger-add-form">
+          ${UI.field('Staff Name', UI.staffSelect('playerName'), 'pp-ledger-staff-field')}
+          <input type="hidden" name="playerId" value="">
+          <input type="hidden" name="contractType" value="paid">
+          ${UI.field('Entry date', `<input class="pp-input" type="date" name="entryDate" value="${Utils.esc(today)}">`, 'pp-ledger-date-field')}
+          ${UI.field('Payment received', '<input class="pp-input" name="payment" inputmode="numeric" data-money-input placeholder="$10,000,000" value="">', 'pp-ledger-money-field')}
+          ${UI.field('Price / train', `<input class="pp-input" name="pricePerTrain" inputmode="numeric" data-money-input placeholder="$600,000" value="${state.settings.trainingPrice.toLocaleString('en-US')}">`, 'pp-ledger-price-field')}
+          ${UI.field('Total trains', '<input class="pp-input" name="totalTrains" inputmode="numeric" placeholder="Auto" value="0">', 'pp-ledger-small-field')}
+          <input class="pp-input" name="usedTrains" inputmode="numeric" value="0" type="hidden">
+          ${UI.field('Merits', '<input class="pp-input" name="merits" inputmode="numeric" min="0" max="10" value="0" enabled="false">', 'pp-ledger-small-field')}
+          ${UI.field('Primary stat', `<select class="pp-select" name="primaryStat">${UI.trainingStatOptions('')}</select>`, 'pp-ledger-stat-field')}
+          ${UI.field('Secondary stat', `<select class="pp-select" name="secondaryStat">${UI.trainingStatOptions('')}</select>`, 'pp-ledger-stat-field')}
+          ${UI.field('Requested position', '<input class="pp-input" name="requestedPosition" maxlength="120" placeholder="Trainer">', 'pp-ledger-position-field')}
+          ${UI.field('Comment', '<input class="pp-input" name="comment" maxlength="500" placeholder="Customer instructions">', 'pp-ledger-comment-field')}
+          ${UI.field('Manual discount %', '<input class="pp-input" name="manualDiscount" inputmode="decimal" value="0">', 'pp-ledger-small-field')}
+          ${UI.field('Apply discounts', '<span class="pp-checkline"><input type="checkbox" name="applyDiscount" checked></span>', 'pp-ledger-check-field')}
+          ${UI.field('Paid', '<span class="pp-checkline"><input type="checkbox" name="paid"></span>', 'pp-ledger-check-field')}
+          ${UI.field('Done', '<span class="pp-checkline"><input type="checkbox" name="done"></span>', 'pp-ledger-check-field')}
+          <div class="pp-field pp-ledger-preview-field"><span class="pp-note" data-cost-preview>Final cost: $0</span><button class="pp-btn is-primary" type="submit">Add order</button></div>
+        </form>`;
       return `
         <div class="pp-grid">
           <section class="pp-panel" data-tour="ledger-summary">
@@ -8422,34 +11044,24 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             <div class="pp-head">
               <div>
                 <h3>Training Orders</h3>
-                <p>Add manual orders or import payment-log orders from one explicit Torn API request.</p>
+                <p>Keep running orders, manual entry, and completed history separate.</p>
               </div>
               <div class="pp-row-actions">
                 <span class="pp-pill" style="--pill-color:${state.settings.colors.paid}">Default ${Utils.money(state.settings.trainingPrice)} / train</span>
-                <button class="pp-btn" type="button" data-action="import-training-orders-log" title="Import from log">[+]</button>
+                <button class="pp-btn" type="button" data-action="import-training-orders-log" data-sync-action="training-log" title="Fetch every available payment and exact training-action page">Sync order history</button>
               </div>
             </div>
             <div class="pp-content">
-              <div class="pp-table-title"><span>Add training order</span><span class="pp-note">${state.settings.discountsEnabled !== false ? 'Discounts combine manual, merit, loyalty, and global promo values.' : 'Discount rules are currently off in Settings.'}</span></div>
-              <form data-ledger-form class="pp-form pp-ledger-add-form">
-                ${UI.field('Staff Name', UI.staffSelect('playerName'), 'pp-ledger-staff-field')}
-                <input type="hidden" name="playerId" value="">
-                <input type="hidden" name="contractType" value="paid">
-                ${UI.field('Entry date', `<input class="pp-input" type="date" name="entryDate" value="${Utils.esc(today)}">`, 'pp-ledger-date-field')}
-                ${UI.field('Payment received', '<input class="pp-input" name="payment" inputmode="numeric" data-money-input placeholder="$10,000,000" value="">', 'pp-ledger-money-field')}
-                ${UI.field('Price / train', `<input class="pp-input" name="pricePerTrain" inputmode="numeric" data-money-input placeholder="$600,000" value="${state.settings.trainingPrice.toLocaleString('en-US')}">`, 'pp-ledger-price-field')}
-                ${UI.field('Total trains', '<input class="pp-input" name="totalTrains" inputmode="numeric" placeholder="Auto" value="0">', 'pp-ledger-small-field')}
-                <input class="pp-input" name="usedTrains" inputmode="numeric" value="0" type="hidden">
-                ${UI.field('Merits', '<input class="pp-input" name="merits" inputmode="numeric" min="0" max="10" value="0" enabled="false">', 'pp-ledger-small-field')}
-                ${UI.field('Manual discount %', '<input class="pp-input" name="manualDiscount" inputmode="decimal" value="0">', 'pp-ledger-small-field')}
-                ${UI.field('Apply discounts', '<span class="pp-checkline"><input type="checkbox" name="applyDiscount" checked></span>', 'pp-ledger-check-field')}
-                ${UI.field('Paid', '<span class="pp-checkline"><input type="checkbox" name="paid"></span>', 'pp-ledger-check-field')}
-                ${UI.field('Done', '<span class="pp-checkline"><input type="checkbox" name="done"></span>', 'pp-ledger-check-field')}
-                <div class="pp-field pp-ledger-preview-field"><span class="pp-note" data-cost-preview>Final cost: $0</span><button class="pp-btn is-primary" type="submit">Add entry</button></div>
-              </form>
-              <div class="pp-table-title"><span>Orders</span><span class="pp-note">Inline status edits update totals immediately.</span></div>
-              ${UI.weeklyLimitNotice(state.ledger.length, visibleLedger.length, 'Training orders')}
-              ${UI.ledgerTable()}
+              <div class="pp-subtabs" aria-label="Training order views">
+                <button type="button" class="pp-subtab ${ledgerTab === 'orders' ? 'is-active' : ''}" data-subtab="ledger:orders">Orders <span data-ledger-tab-count="orders">(${openCount})</span></button>
+                <button type="button" class="pp-subtab ${ledgerTab === 'add' ? 'is-active' : ''}" data-subtab="ledger:add">Add order</button>
+                <button type="button" class="pp-subtab ${ledgerTab === 'done' ? 'is-active' : ''}" data-subtab="ledger:done">Done orders <span data-ledger-tab-count="done">(${doneCount})</span></button>
+              </div>
+              ${ledgerTab === 'add' ? addOrderForm : `
+                <div class="pp-table-title"><span>${ledgerTab === 'done' ? 'Done orders' : 'Running orders'}</span><span class="pp-note">${ledgerTab === 'done' ? 'Completed orders stay available as a paged history.' : 'Paid and unpaid orders remain here until completed.'}</span></div>
+                ${ledgerTab === 'orders' ? `<div data-ledger-training-host>${UI.ledgerTrainingPanel()}</div>` : ''}
+                ${UI.weeklyLimitNotice(state.ledger.length, visibleLedger.length, 'Training orders')}
+                <div data-ledger-table-container="${ledgerTab}">${UI.ledgerTable(ledgerTab)}</div>`}
             </div>
           </section>
           <section class="pp-panel" data-tour="training-log">
@@ -8465,9 +11077,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             <div class="pp-head">
               <div>
                 <h3>Train Schedule</h3>
-                <p title="FIFO, First In First Out">FIFO paid trains first. Remaining daily capacity fills sponsored rotation users.</p>
+                <p>Bought trains follow each ledger order and its requested position. Auto mode uses the selected rule only to decide sponsored/free eligibility.</p>
               </div>
+              <div class="pp-row-actions">
+                <button class="pp-btn" type="button" data-action="build-today-planner">Build from today</button>
                 <button class="pp-btn is-primary" type="button" data-action="build-planner">Build calendar</button>
+              </div>
             </div>
             <div class="pp-content">
               ${UI.operationalContext()}
@@ -8475,7 +11090,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
                 ${UI.field('Start date', `<input class="pp-input" type="date" data-planner-field="startDate" value="${Utils.esc(state.planner.startDate || today)}">`, 'span-2')}
                 ${UI.field('Planner mode', UI.plannerModeSelect())}
                 ${UI.field('Days', `<input class="pp-input" inputmode="numeric" data-planner-field="daysToPlan" value="${Utils.esc(state.planner.daysToPlan)}">`)}
-                ${UI.field('Available train slots', `<input class="pp-input" value="${Planner.queueSupply(state, state.planner.startDate || today)} / 20" disabled>`)}
+                ${UI.field('Available train slots', `<input class="pp-input" value="${Utils.esc(`${plannerSupply.supply} / 20${plannerSupply.note ? ` · ${plannerSupply.note}` : ''}`)}" disabled>`)}
                 ${UI.field('Paid cap / day', `<input class="pp-input" value="${Utils.esc(state.settings.maxPaidTrainsPerDay)}" disabled>`)}
               </div>
               ${UI.plannerCalendar()}
@@ -8484,19 +11099,23 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         </div>`;
     },
 
-    ledgerTable() {
+    ledgerTable(view) {
       const state = UI.state;
-      const ledgerRows = UI.visibleLedgerRows();
-      if (!state.ledger.length) return '<div class="pp-empty">No ledger entries yet.</div>';
-      if (!ledgerRows.length) return '<div class="pp-empty">No training orders yet.</div>';
+      const requestedView = view === 'done' ? 'done' : 'orders';
+      const ledgerRows = UI.visibleLedgerRows().filter((entry) => Ledger.totals(entry, state.settings).done === (requestedView === 'done'));
+      if (!ledgerRows.length) return `<div class="pp-empty">${requestedView === 'done' ? 'No completed training orders yet.' : 'No running training orders. Use Add order or sync the Torn history.'}</div>`;
       Ledger.prepare(state);
-      const rows = UI.sortedRows('ledger', ledgerRows, {
+      const tableId = requestedView === 'done' ? 'ledgerDone' : 'ledgerOrders';
+      const rows = UI.sortedRows(tableId, ledgerRows, {
         orderId: (entry) => Utils.int(String(entry.orderId || '').replace(/^.*-TR-/i, ''), 0),
         date: (entry) => Utils.dateTimestamp(entry.entryDate || entry.createdAt),
         playerName: (entry) => String(entry.playerName || '').toLowerCase(),
         payment: (entry) => Utils.num(entry.payment, 0),
         price: (entry) => Ledger.totals(entry, state.settings).price,
         totalTrains: (entry) => Ledger.totals(entry, state.settings).totalTrains,
+        primaryStat: (entry) => String(entry.primaryStat || ''),
+        secondaryStat: (entry) => String(entry.secondaryStat || ''),
+        comment: (entry) => `${entry.comment || ''} ${entry.requestedPosition || ''}`.trim().toLowerCase(),
         manualDiscount: (entry) => Utils.num(entry.manualDiscount, 0),
         merits: (entry) => Utils.int(entry.merits, 0),
         applyDiscount: (entry) => entry.applyDiscount === false ? 0 : 1,
@@ -8505,18 +11124,21 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return `<div class="pp-wrap pp-ledger-scroll"><table class="pp-table">
         <thead>
           <tr>
-            <th>#</th><th>${UI.tableSortHeader('ledger', 'orderId', 'Order')}</th><th>${UI.tableSortHeader('ledger', 'date', 'Date')}</th>
-            <th>${UI.tableSortHeader('ledger', 'playerName', 'Player')}</th>
-            <th>${UI.tableSortHeader('ledger', 'payment', 'Payment')}</th>
-            <th>${UI.tableSortHeader('ledger', 'price', 'Price')}</th>
-            <th>${UI.tableSortHeader('ledger', 'totalTrains', 'Trains')}</th>
-            <th>${UI.tableSortHeader('ledger', 'manualDiscount', 'Manual %')}</th>
-            <th>${UI.tableSortHeader('ledger', 'merits', 'Merits')}</th>
-            <th>${UI.tableSortHeader('ledger', 'applyDiscount', 'Apply discount')}</th>
-            <th>${UI.tableSortHeader('ledger', 'status', 'Status')}</th><th>Actions</th>
+            <th>#</th><th>${UI.tableSortHeader(tableId, 'orderId', 'Order')}</th><th>${UI.tableSortHeader(tableId, 'date', 'Date')}</th>
+            <th>${UI.tableSortHeader(tableId, 'playerName', 'Player')}</th>
+            <th>${UI.tableSortHeader(tableId, 'payment', 'Payment')}</th>
+            <th>${UI.tableSortHeader(tableId, 'price', 'Price')}</th>
+            <th>${UI.tableSortHeader(tableId, 'totalTrains', 'Trains')}</th>
+            <th>${UI.tableSortHeader(tableId, 'primaryStat', 'Primary')}</th>
+            <th>${UI.tableSortHeader(tableId, 'secondaryStat', 'Secondary')}</th>
+            <th>${UI.tableSortHeader(tableId, 'comment', 'Comment')}</th>
+            <th>${UI.tableSortHeader(tableId, 'manualDiscount', 'Manual %')}</th>
+            <th>${UI.tableSortHeader(tableId, 'merits', 'Merits')}</th>
+            <th>${UI.tableSortHeader(tableId, 'applyDiscount', 'Apply discount')}</th>
+            <th>${UI.tableSortHeader(tableId, 'status', 'Status')}</th><th>Actions</th>
           </tr>
         </thead>
-        <tbody>${rows.map((entry, index) => UI.ledgerRow(entry, index)).join('')}</tbody>
+        ${UI.pagedTableBody(tableId, rows, (entry, index) => UI.ledgerRow(entry, index), 15, requestedView)}
       </table></div>`;
     },
 
@@ -8525,8 +11147,21 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const totals = Ledger.totals(entry, state.settings);
       const orderId = entry.orderId || 'Unassigned';
       const done = totals.done || entry.done;
+      const editing = String(state.ui.editLedgerId || '') === String(entry.id || '');
+      const primaryCell = editing
+        ? `<select class="pp-inline" data-ledger-edit-field="primaryStat" aria-label="Primary training stat">${UI.trainingStatOptions(entry.primaryStat)}</select>`
+        : `<span class="pp-order-stat">${Utils.esc(UI.trainingStatLabel(entry.primaryStat))}</span>`;
+      const secondaryCell = editing
+        ? `<select class="pp-inline" data-ledger-edit-field="secondaryStat" aria-label="Secondary training stat">${UI.trainingStatOptions(entry.secondaryStat)}</select>`
+        : `<span class="pp-order-stat">${Utils.esc(UI.trainingStatLabel(entry.secondaryStat))}</span>`;
+      const commentCell = editing
+        ? `<textarea class="pp-inline pp-ledger-edit-comment" data-ledger-edit-field="comment" aria-label="Training order comment" maxlength="500" rows="3" placeholder="Comment">${Utils.esc(entry.comment || '')}</textarea><input class="pp-inline" data-ledger-edit-field="requestedPosition" aria-label="Requested position" maxlength="120" value="${Utils.esc(entry.requestedPosition || '')}" placeholder="Requested position">`
+        : `<span class="pp-order-comment" title="${Utils.esc(entry.comment || '')}">${Utils.esc(entry.comment || '—')}</span>${entry.requestedPosition ? `<span class="pp-readonly-sub">Position: ${Utils.esc(entry.requestedPosition)}</span>` : ''}`;
+      const actions = editing
+        ? `<button class="pp-btn is-primary" type="button" data-action="save-ledger-instructions" data-id="${Utils.esc(entry.id)}">Save</button><button class="pp-btn" type="button" data-action="cancel-ledger-instructions" data-id="${Utils.esc(entry.id)}">Cancel</button>`
+        : `<button class="pp-btn" type="button" data-action="edit-ledger-instructions" data-id="${Utils.esc(entry.id)}">Edit</button><button class="pp-btn" type="button" data-action="copy-ledger-receipt" data-id="${Utils.esc(entry.id)}" title="Copy HTML receipt">Receipt</button><button class="pp-btn is-danger" type="button" data-action="delete-ledger" data-id="${Utils.esc(entry.id)}">Delete</button>`;
       return `
-        <tr class="pp-ledger-row ${done ? 'is-done' : ''}" data-ledger-row="${entry.id}">
+        <tr class="pp-ledger-row ${done ? 'is-done' : ''}" data-ledger-row="${Utils.esc(entry.id)}">
           <td>${index + 1}</td>
           <td><span class="pp-ledger-id">${Utils.esc(orderId)}</span></td>
           <td><span class="pp-readonly-value">${Utils.esc(Utils.dateShort(entry.entryDate || entry.createdAt))}</span></td>
@@ -8534,11 +11169,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           <td><span class="pp-readonly-value">${Utils.money(totals.payment)}</span><span class="pp-readonly-sub">Balance: <span data-row-balance>${Utils.money(totals.balance)}</span></span></td>
           <td><span class="pp-readonly-value">${Utils.money(totals.price)}</span><span class="pp-readonly-sub">Per train</span></td>
           <td><span class="pp-order-trains"><label>Total<span>${Utils.esc(totals.totalTrains)}</span></label><label>Given<span>${Utils.esc(totals.usedTrains)}</span></label></span><span class="pp-readonly-sub"><span data-row-remaining>${totals.remaining}</span> remaining</span></td>
+          <td>${primaryCell}</td>
+          <td>${secondaryCell}</td>
+          <td>${commentCell}</td>
           <td><span class="pp-readonly-value">${Utils.esc(entry.manualDiscount || 0)}%</span></td>
           <td><span class="pp-readonly-value">${Utils.esc(entry.merits || 0)}</span></td>
           <td><label class="pp-note"><input type="checkbox" disabled ${entry.applyDiscount !== false ? 'checked' : ''}> ${entry.applyDiscount !== false ? 'Enabled' : 'Off'}</label><span class="pp-readonly-sub"><span data-row-discount>${totals.totalDiscount}</span>% total</span></td>
           <td><label><input type="checkbox" data-ledger-field="paid" ${totals.paid ? 'checked' : ''}> Paid</label><br><label><input type="checkbox" data-ledger-field="done" ${totals.done ? 'checked' : ''}> Done</label></td>
-          <td><div class="pp-row-actions"><button class="pp-btn" type="button" data-action="copy-ledger-receipt" data-id="${entry.id}" title="Copy HTML receipt">Receipt</button><button class="pp-btn is-danger" type="button" data-action="delete-ledger" data-id="${entry.id}">Delete</button></div></td>
+          <td><div class="pp-row-actions">${actions}</div></td>
         </tr>`;
     },
 
@@ -8562,6 +11200,15 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         ['role_gap', 'Role need first']
       ];
       return `<select class="pp-select" name="plannerQueuePolicy">${options.map(([value, label]) => `<option value="${Utils.esc(value)}" ${current === value ? 'selected' : ''}>${Utils.esc(label)}</option>`).join('')}</select>`;
+    },
+
+    plannerRiskModeSelect() {
+      const current = Planner.sponsoredRiskMode(UI.state);
+      const options = [
+        ['fixed', 'Fixed thresholds'],
+        ['balance', 'Merits + negative impacts']
+      ];
+      return `<select class="pp-select" name="plannerRiskMode">${options.map(([value, label]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
     },
 
     plannerStaffValue(person) {
@@ -8598,6 +11245,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return (day.slots || []).map((slot, index) => {
         const titleParts = [];
         if (slot.playerId) titleParts.push(`User ID ${slot.playerId}`);
+        if (slot.requestedPosition) titleParts.push(`Requested position: ${slot.requestedPosition}`);
         if (slot.statNeedSummary) titleParts.push(slot.statNeedSummary);
         if (slot.riskSummary) titleParts.push(`Risk: ${slot.riskSummary}`);
         return `<tr class="pp-day-row ${activeIndex === index ? 'is-active' : ''}">
@@ -8612,22 +11260,28 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const days = UI.state.planner.days;
       if (!days.length) return '<div class="pp-empty">No calendar generated yet.</div>';
       const queueView = UI.plannerQueueView();
-      return `<div class="pp-calendar">${days.map((day) => {
-        const dayQueue = UI.plannerDayQueue(day);
-        const picked = new Set(day.slots.map((slot) => UI.plannerStaffValue(slot)).filter(Boolean));
+      const promptDay = queueView
+        ? days.find((day) => String(day && day.date || '') === String(queueView.date || ''))
+        : null;
+      return `<div class="pp-position-overlay" data-planner-position-overlay style="position:fixed;right:20px;bottom:76px;z-index:1000003;width:min(360px,calc(100vw - 36px))">${promptDay ? UI.plannerPositionPrompt(promptDay) : ''}</div><div class="pp-calendar">${days.map((day) => {
+        const locked = queueView && queueView.date === day.date && queueView.lockedAt;
+        const dayQueue = locked ? queueView.slots : UI.positionSafeQueueOrder(UI.plannerDayQueue(day));
+        const displayDay = Object.assign({}, day, { slots: dayQueue, suggestions: locked ? [] : day.suggestions });
+        const picked = new Set(displayDay.slots.map((slot) => UI.plannerStaffValue(slot)).filter(Boolean));
         const activeIndex = queueView && queueView.date === day.date ? queueView.activeIndex : -1;
-        const title = `${day.date} ${Utils.weekdayShort(day.date)} (${dayQueue.length}/${day.supply})`;
+        const timing = day.supplyStatus === 'upcoming-reset' ? ' · after 18:10 TCT' : (day.supplyStatus === 'awaiting-sync' ? ' · expected' : '');
+        const title = `${day.date} ${Utils.weekdayShort(day.date)} (${dayQueue.length}/${day.supply}${timing})`;
         return `
-        <div class="pp-day">
+        <div class="pp-day" data-planner-day="${Utils.esc(day.date)}">
           <div class="pp-day-head">
             <h4>${Utils.esc(title)}</h4>
             <button class="pp-btn pp-day-reset" type="button" data-action="reset-planner-day" data-day="${Utils.esc(day.date)}" title="Reset this day's queue">&#8634;</button>
           </div>
           <table class="pp-day-table"><tbody>
-            ${UI.plannerFixedSlotRows(day, activeIndex)}
-            ${UI.manualPlannerSlots(day, picked, activeIndex)}
+            ${UI.plannerFixedSlotRows(displayDay, activeIndex)}
+            ${locked ? '' : UI.manualPlannerSlots(day, picked, activeIndex)}
           </tbody></table>
-          ${UI.plannerDayTrainControls(day, queueView)}
+          <div data-planner-training-controls="${Utils.esc(day.date)}">${UI.plannerDayTrainControls(day, queueView)}</div>
         </div>`;
       }).join('')}</div>`;
     },
@@ -8669,33 +11323,116 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const available = days.filter((day) => day && day.date && !completed[day.date]);
       const current = available.find((day) => day.date >= today && UI.plannerDayQueue(day).length) || available.find((day) => UI.plannerDayQueue(day).length);
       if (!current) return null;
-      return { date: current.date, slots: UI.plannerDayQueue(current) };
+      return { date: current.date, slots: UI.positionSafeQueueOrder(UI.plannerDayQueue(current)) };
     },
 
     plannerQueueView() {
+      const active = UI.state.planner.trainingQueue;
+      let positionSession = UI.ledgerTrainingSession();
+      if (active && active.completedAt && UI.pendingPlannerPositionRestores(active.date).length
+        && (!positionSession || positionSession.phase === 'complete')) {
+        UI.promptPlannerPositionRestores(active.date);
+        positionSession = UI.ledgerTrainingSession();
+      }
+      if (active && active.lockedAt && Array.isArray(active.slots) && active.slots.length
+        && positionSession && positionSession.origin === 'planner'
+        && String(positionSession.plannerDate || '') === String(active.date || '')
+        && positionSession.phase !== 'complete') {
+        return {
+          date: active.date,
+          slots: active.slots,
+          activeIndex: Utils.clamp(Utils.int(active.activeIndex, 0), 0, active.slots.length),
+          lockedAt: active.lockedAt,
+          preflightStatus: active.preflightStatus || '',
+          preflightError: active.preflightError || '',
+          preflightCheckedAt: active.preflightCheckedAt || ''
+        };
+      }
       const queue = UI.plannerTrainingQueue();
       if (!queue || !queue.slots.length) return null;
-      const active = UI.state.planner.trainingQueue;
       const sameDay = active && active.date === queue.date;
-      const activeIndex = sameDay ? Utils.clamp(Utils.int(active.activeIndex, 0), 0, queue.slots.length) : 0;
-      return { date: queue.date, slots: queue.slots, activeIndex };
+      const slots = sameDay && active.lockedAt && Array.isArray(active.slots) ? active.slots : queue.slots;
+      const activeIndex = sameDay ? Utils.clamp(Utils.int(active.activeIndex, 0), 0, slots.length) : 0;
+      return {
+        date: queue.date,
+        slots,
+        activeIndex,
+        lockedAt: sameDay ? active.lockedAt || '' : '',
+        preflightStatus: sameDay ? active.preflightStatus || '' : '',
+        preflightError: sameDay ? active.preflightError || '' : '',
+        preflightCheckedAt: sameDay ? active.preflightCheckedAt || '' : ''
+      };
     },
 
     plannerDayTrainControls(day, queueView) {
       if (!queueView || queueView.date !== day.date || !queueView.slots.length) return '';
       if (queueView.activeIndex >= queueView.slots.length) {
-        return `<div class="pp-train-controls">
-          <span class="pp-note">Queue complete for ${Utils.esc(Utils.dateShort(day.date))}</span>
-          <span></span>
-          <button class="pp-btn" type="button" data-action="open-training-queue-page" title="Open Torn employee training page">&raquo;</button>
+        return `<div class="pp-train-control-stack">
+          <div class="pp-train-controls">
+            <span class="pp-note">Queue complete for ${Utils.esc(Utils.dateShort(day.date))}</span>
+            <span></span>
+            ${UI.plannerPositionPrompt(day)
+              ? '<button class="pp-btn" type="button" disabled title="Resolve the position prompt before opening the next queue">&raquo;</button>'
+              : '<button class="pp-btn" type="button" data-action="open-training-queue-page" title="Open Torn employee training page">&raquo;</button>'}
+          </div>
         </div>`;
       }
       const slot = queueView.slots[queueView.activeIndex] || queueView.slots[0];
-      return `<div class="pp-train-controls">
-        <span class="pp-note" title="${Utils.esc(slot.playerId ? `User ID ${slot.playerId}` : 'No user ID detected yet')}">Next: ${Utils.esc(queueView.activeIndex + 1)} / ${Utils.esc(queueView.slots.length)} ${Utils.esc(slot.playerName || 'Unknown staff')}</span>
-        <button class="pp-btn is-primary" type="button" data-action="click-training-action" title="Click the currently loaded Torn Train action and advance the queue" aria-label="Train queued member">+</button>
-        <button class="pp-btn" type="button" data-action="open-training-queue-page" title="Open Torn employee training page and highlight the queued member">&raquo;</button>
+      const preflightRequired = !!queueView.lockedAt
+        && (queueView.preflightStatus ? queueView.preflightStatus !== 'ready' : queueView.activeIndex === 0);
+      const preflightText = queueView.preflightStatus === 'checking'
+        ? 'Checking every paid position before train 1…'
+        : queueView.preflightStatus === 'action-required'
+          ? 'Position change required before train 1'
+          : queueView.preflightStatus === 'error'
+            ? `Position check paused: ${queueView.preflightError || 'Open Torn Employees and retry.'}`
+            : queueView.preflightStatus === 'paused'
+              ? 'Position check paused — use » to retry'
+              : preflightRequired
+                ? 'Paid-position check required before train 1'
+                : '';
+      return `<div class="pp-train-control-stack">
+        <div class="pp-train-controls">
+          <span class="pp-note" title="${Utils.esc(slot.playerId ? `User ID ${slot.playerId}` : 'No user ID detected yet')}">${preflightText ? Utils.esc(preflightText) : `Next: ${Utils.esc(queueView.activeIndex + 1)} / ${Utils.esc(queueView.slots.length)} ${Utils.esc(slot.playerName || 'Unknown staff')}`}</span>
+          <button class="pp-btn is-primary" type="button" ${preflightRequired ? 'disabled' : 'data-action="click-training-action"'} title="${preflightRequired ? 'Complete the paid-position check before training' : 'Recheck the live position, click the currently loaded Torn Train action, and advance the locked queue'}" aria-label="Train queued member">+</button>
+          <button class="pp-btn" type="button" data-action="open-training-queue-page" title="${preflightRequired ? 'Open Torn Employees and retry the paid-position check' : 'Lock this queue, open Torn employee training, and highlight the queued member'}">&raquo;</button>
+        </div>
       </div>`;
+    },
+
+    plannerPositionPrompt(day) {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner' || String(session.plannerDate || '') !== String(day && day.date || '')) return '';
+      const name = Utils.esc(session.playerName || session.playerId || 'This employee');
+      const current = Utils.esc(session.currentPosition || 'their current position');
+      const requested = Utils.esc(session.requestedPosition || 'the requested position');
+      const original = Utils.esc(session.originalPosition || session.currentPosition || 'the previous position');
+      const phase = String(session.phase || '');
+      const restoreRows = UI.pendingPlannerPositionRestores(session.plannerDate);
+      const restoreNames = restoreRows.map((row) => row.playerName || row.playerId).filter(Boolean).join(', ');
+      if (phase === 'queue-restore-prompt') {
+        return `<div class="pp-position-popover"><strong>Queue complete — restore ${restoreRows.length} changed position${restoreRows.length === 1 ? '' : 's'}?</strong><span>${Utils.esc(restoreNames || 'Changed employees')} will return to ${restoreRows.length === 1 ? 'the original position' : 'their original positions'} in one submitted update.</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="restore-planner-positions">Restore all</button><button class="pp-btn" type="button" data-action="keep-planner-positions">Keep current positions</button></span></div>`;
+      }
+      if (phase === 'queue-restore-verifying') return `<div class="pp-position-popover"><strong>Restoring changed positions…</strong><span>Waiting for Torn to confirm every employee.</span></div>`;
+      if (phase === 'queue-restore-error') {
+        return `<div class="pp-position-popover is-bad"><strong>Not every original position was confirmed.</strong><span>${Utils.esc(session.error || 'Open Torn Employees and retry the restore.')}</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="restore-planner-positions">Try restore all again</button><button class="pp-btn" type="button" data-action="keep-planner-positions">Keep remaining positions</button></span></div>`;
+      }
+      if (phase === 'position-confirm') {
+        return `<div class="pp-position-popover"><strong>${name} is in the incorrect position.</strong><span>Current: ${current}<br>Order requires: ${requested}<br>Change the dropdown to ${requested}?</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="confirm-planner-position-change">OK</button><button class="pp-btn" type="button" data-action="cancel-planner-position-change">Cancel</button></span></div>`;
+      }
+      if (phase === 'position-staged') {
+        return `<div class="pp-position-popover"><strong>${requested} is selected, but not submitted.</strong><span>Verify the Torn dropdown, then press Update to apply it.</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="apply-planner-position-change">Update</button><button class="pp-btn" type="button" data-action="cancel-planner-position-change">Cancel</button></span></div>`;
+      }
+      if (phase === 'position-verifying') return `<div class="pp-position-popover"><strong>Updating ${name}…</strong><span>Waiting for Torn to confirm ${requested} before training.</span></div>`;
+      if (phase === 'ready') return `<div class="pp-position-popover is-good"><strong>${requested} confirmed.</strong><span>Use + to send the next train. Every + performs exactly one Torn Train action.</span></div>`;
+      if (phase === 'cooldown') return `<div class="pp-position-popover is-good"><strong>Train sent.</strong><span>Waiting for Torn before the next +.</span></div>`;
+      if (phase === 'restore-prompt') {
+        return `<div class="pp-position-popover"><strong>Last queued train sent for ${name}.</strong><span>Restore the previous position, ${original}?</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="restore-ledger-training-position">Restore</button><button class="pp-btn" type="button" data-action="keep-ledger-training-position">Keep ${requested}</button></span></div>`;
+      }
+      if (phase === 'restore-verifying') return `<div class="pp-position-popover"><strong>Restoring ${name}…</strong><span>Waiting for Torn to confirm ${original}.</span></div>`;
+      if (phase === 'restore-error') return `<div class="pp-position-popover is-bad"><strong>The previous position was not confirmed.</strong><span>${Utils.esc(session.error || `Restore ${original} before continuing.`)}</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="restore-ledger-training-position">Try restore again</button><button class="pp-btn" type="button" data-action="keep-ledger-training-position">Keep ${requested}</button></span></div>`;
+      if (phase === 'error') return `<div class="pp-position-popover is-bad"><strong>Position check is still on hold.</strong><span>${Utils.esc(session.error || 'Torn did not confirm the requested position.')}</span><span class="pp-toast-actions"><button class="pp-btn is-primary" type="button" data-action="retry-planner-position-change">Try again</button><button class="pp-btn" type="button" data-action="cancel-planner-position-change">Cancel</button></span></div>`;
+      return '';
     },
 
     operationalContext() {
@@ -8703,7 +11440,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const paidQueue = Planner.queue(UI.visibleLedgerRows(), 'paid', state.settings).length;
       const sponsored = Planner.sponsoredRoster(state);
       const risk = Planner.sponsoredRiskSummary(state);
-      const supply = Planner.queueSupply(state, state.planner.startDate || Utils.todayInput());
+      const supplyInfo = Planner.queueSupplyInfo(state, state.planner.startDate || Utils.todayInput());
+      const supply = supplyInfo.supply;
       const paidCapLimit = Planner.paidCapLimit(state.settings);
       const paidLimit = Utils.clamp(Utils.int(state.settings.maxPaidTrainsPerDay, paidCapLimit), 0, paidCapLimit);
       const paidDaily = Math.max(0, Math.min(supply, paidLimit || supply));
@@ -8715,16 +11453,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         counts.set(label, (counts.get(label) || 0) + 1);
       });
       const coverage = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([role, count]) => `${role}: ${count}`).join('\n') || 'No staff synced yet.';
+      const riskModeLabel = risk.mode === 'balance' ? 'Merit balance' : 'Fixed thresholds';
       const riskTitle = risk.total
-        ? `Auto mode lowers sponsored priority for ${risk.total} staff this review window (${risk.reviewDays} day${risk.reviewDays === 1 ? '' : 's'}). ${risk.danger} danger, ${risk.warn} warning.`
-        : `Auto mode is not currently lowering sponsored priority for addiction or inactivity in the ${risk.reviewDays}-day review window.`;
+        ? (risk.mode === 'balance'
+          ? `Auto mode excludes ${risk.total} sponsored/free candidate${risk.total === 1 ? '' : 's'} whose Merits + Addiction + Inactivity balance is not above 0. Paid ledger orders remain eligible and keep their own requested positions.`
+          : `Auto mode excludes ${risk.total} staff from sponsored/free trains at the current addiction or inactivity threshold. Their slots are reassigned; paid ledger orders remain eligible and keep their own requested positions. ${risk.danger} above threshold, ${risk.warn} at threshold.`)
+        : `No staff are currently excluded from Auto sponsored/free trains by ${riskModeLabel.toLowerCase()}. Paid ledger orders remain immune.`;
       return `<div class="pp-operational">
         <div class="pp-operation-note"><strong>${paidQueue.toLocaleString()}</strong>Paid trains waiting</div>
         <div class="pp-operation-note"><strong>${sponsored.length.toLocaleString()}</strong>Free/sponsored candidates</div>
-        <div class="pp-operation-note"><strong>${supply.toLocaleString()} / 20</strong>Available slots / ${paidDaily.toLocaleString()} paid</div>
+        <div class="pp-operation-note" title="${Utils.esc(supplyInfo.note || 'Current planned train capacity')}"><strong>${supply.toLocaleString()} / 20</strong>${supplyInfo.status === 'upcoming-reset' ? 'Expected after 18:10 TCT' : (supplyInfo.status === 'awaiting-sync' ? 'Expected; Business sync needed' : 'Available slots')} / ${paidDaily.toLocaleString()} paid</div>
         <div class="pp-operation-note" title="${Utils.esc(coverage)}"><strong>${paidDays.toLocaleString()}</strong>Paid queue day${paidDays === 1 ? '' : 's'}</div>
         <div class="pp-operation-note" title="Staff in their first ${Planner.trainingHoldDays()} days are held off the schedule, even when they already have paid orders."><strong>${holdCount.toLocaleString()}</strong>New-hire hold</div>
-        <div class="pp-operation-note" title="${Utils.esc(riskTitle)}"><strong>${risk.total.toLocaleString()}</strong>Risk-adjusted sponsored</div>
+        <div class="pp-operation-note" title="${Utils.esc(riskTitle)}"><strong>${risk.total.toLocaleString()}</strong>Auto-excluded · ${Utils.esc(riskModeLabel)}</div>
       </div>`;
     },
 
@@ -8734,11 +11475,22 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const mode = Planner.allowedMode(UI.state);
       const staff = UI.plannerSelectableStaff(day.date);
       if (mode === 'auto' || !staff.length) {
+        const availability = day.sponsoredAvailability || Planner.sponsoredAvailability(UI.state, day.date);
+        const unavailable = mode === 'auto' && availability.eligible === 0;
+        const label = unavailable
+          ? (availability.total ? 'No eligible sponsored staff' : 'No sponsored candidates')
+          : 'Available Slot';
+        const reasonParts = [];
+        if (availability.blocked) reasonParts.push(`${availability.blocked} excluded by ${availability.mode === 'balance' ? 'merit balance' : 'fixed thresholds'}`);
+        if (availability.held) reasonParts.push(`${availability.held} on new-hire hold`);
+        const title = unavailable && reasonParts.length
+          ? `${reasonParts.join('; ')}.${availability.reasons.length ? ` ${availability.reasons.slice(0, 3).join('; ')}` : ''}`
+          : '';
         return Array.from({ length: open }, (_, index) => {
           const rowIndex = day.slots.length + index;
           return `<tr class="pp-day-row ${activeIndex === rowIndex ? 'is-active' : ''}">
             <td>${rowIndex + 1}.&nbsp;</td>
-            <td><span class="pp-day-name">Available Slot</span></td>
+            <td><span class="pp-day-name"${title ? ` title="${Utils.esc(title)}"` : ''}>${Utils.esc(label)}</span></td>
             <td></td>
           </tr>`;
         }).join('');
@@ -8788,10 +11540,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
 
     trainingLogRole(row, context) {
-      const meta = context || UI.trainingLogRoleContext();
-      const identity = Company.resolveIdentity(row, UI.state, meta.identityMaps);
-      const person = meta.byIdentity.get(identity) || {};
-      const role = person.role || row.position || 'Employee';
+      const role = row.position || 'Employee';
       return { role: UI.roleLabel(role), color: UI.roleColor(role) };
     },
 
@@ -8933,19 +11682,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       ];
     },
 
+    employeeEfficiencySeriesState() {
+      UI.state.ui.staffEeSeries = Object.assign({}, DEFAULTS.ui.staffEeSeries, UI.state.ui.staffEeSeries || {});
+      return UI.state.ui.staffEeSeries;
+    },
+
     employeeEfficiencyLineGraph(person, dates, byKey, metrics) {
       const userId = String(person && (person.id || person.userId || person.playerId) || '').trim();
       const rows = (dates || []).map((date) => byKey.get(`${userId}:${date}`)).filter(Boolean);
       if (!rows.length) return `<div class="pp-empty">No completed Torn-day history is stored for ${Utils.esc(person.name || userId)} in this range.</div>`;
+      const selected = UI.employeeEfficiencySeriesState();
+      const requestedMetrics = metrics.filter((metric) => selected[metric.key] !== false);
+      const activeMetrics = requestedMetrics.length ? requestedMetrics : metrics.slice(0, 1);
       const left = 66;
       const right = 28;
-      const top = 30;
+      const top = 60;
       const bottom = 62;
-      const width = Math.max(900, left + right + Math.max(1, rows.length - 1) * 76);
-      const height = 380;
+      const width = Math.max(900, left + right + Math.max(1, rows.length - 1) * 92);
+      const height = 410;
       const plotWidth = width - left - right;
       const plotHeight = height - top - bottom;
-      const values = rows.flatMap((row) => metrics.map((metric) => Utils.num(row[metric.key], null))).filter((value) => Number.isFinite(value));
+      const values = rows.flatMap((row) => activeMetrics.map((metric) => Utils.num(row[metric.key], null))).filter((value) => Number.isFinite(value));
       const min = Math.min(0, values.length ? Math.min.apply(null, values) : 0);
       let max = Math.max(0, values.length ? Math.max.apply(null, values) : 0);
       if (min === max) max = min + 1;
@@ -8957,11 +11714,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const y = yFor(value);
         return `<line class="pp-line-grid" x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}"></line><text class="pp-line-y left" x="${left - 10}" y="${(y + 5).toFixed(1)}">${Utils.esc(Utils.compactNumber(value))}</text>`;
       }).join('');
-      const axis = `<line class="pp-line-axis" x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}"></line><text class="pp-line-axis-label" x="${left}" y="18" text-anchor="middle">EE components</text>`;
+      const axis = `<line class="pp-line-axis" x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}"></line><text class="pp-line-axis-label" x="${left}" y="24" text-anchor="start">EE points contributed</text>`;
       const zeroLine = bounds.min < 0 && bounds.max > 0
         ? `<line class="pp-line-zero" x1="${left}" y1="${yFor(0).toFixed(1)}" x2="${width - right}" y2="${yFor(0).toFixed(1)}"></line>`
         : '';
-      const seriesMarkup = metrics.map((metric) => {
+      const seriesMarkup = activeMetrics.map((metric, metricIndex) => {
         let drawing = false;
         const commands = [];
         const points = [];
@@ -8971,16 +11728,27 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             drawing = false;
             return;
           }
-          const point = { x: xFor(index), y: yFor(value), value, row };
+          const point = { x: xFor(index), y: yFor(value), value, row, index };
           commands.push(`${drawing ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`);
           drawing = true;
           points.push(point);
         });
         if (!points.length) return '';
-        return `<g style="--series-color:${Utils.esc(metric.color)}"><path class="pp-line-path" d="${commands.join(' ')}"></path>${points.map((point) => `<circle class="pp-line-point" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="4"><title>${Utils.esc(`${person.name || userId} · ${metric.label} · ${point.row.date}: ${Math.round(point.value)}`)}</title></circle>`).join('')}</g>`;
+        return `<g style="--series-color:${Utils.esc(metric.color)}"><path class="pp-line-path" d="${commands.join(' ')}"></path>${points.map((point) => {
+          const matchingEarlier = activeMetrics.slice(0, metricIndex).filter((other) => {
+            const otherValue = Utils.num(point.row[other.key], null);
+            return Number.isFinite(otherValue) && Math.abs(yFor(otherValue) - point.y) < 15;
+          }).length;
+          const labelY = Math.max(15, point.y - 11 - matchingEarlier * 14);
+          return `<circle class="pp-line-point" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="4"><title>${Utils.esc(`${person.name || userId} · ${metric.label} · ${point.row.date}: ${Math.round(point.value)}`)}</title></circle><text class="pp-line-label pp-ee-point-value" style="--label-outline:${UI.textOutlineColor(metric.color)};fill:var(--series-color)" x="${point.x.toFixed(1)}" y="${labelY.toFixed(1)}">${Utils.esc(Math.round(point.value))}</text>`;
+        }).join('')}</g>`;
       }).join('');
       const labels = rows.map((row, index) => `<text class="pp-line-x" x="${xFor(index).toFixed(1)}" y="${height - 22}">${Utils.esc(Utils.dateMonthDay(row.date))}</text>`).join('');
-      return `<div class="pp-line-chart pp-ee-line-chart"><svg class="pp-line-svg" style="width:${width}px;min-width:${width}px" viewBox="0 0 ${width} ${height}" role="img" aria-label="EE component history for ${Utils.esc(person.name || userId)}">${grid}${zeroLine}${axis}${seriesMarkup}${labels}</svg></div><div class="pp-ee-series-legend">${metrics.map((metric) => `<span style="--series-color:${Utils.esc(metric.color)}">${Utils.esc(metric.label)}</span>`).join('')}</div><p class="pp-note">Newest completed Torn day is on the left. Hover a point for its date and raw value.</p>`;
+      const legend = metrics.map((metric) => {
+        const active = selected[metric.key] !== false;
+        return `<button type="button" class="pp-ee-series-tag${active ? ' is-active' : ''}" data-ee-series="${Utils.esc(metric.key)}" aria-pressed="${active ? 'true' : 'false'}" style="--series-color:${Utils.esc(metric.color)}" title="${active ? 'Hide' : 'Show'} ${Utils.esc(metric.label)} line"><i></i>${Utils.esc(metric.label)}</button>`;
+      }).join('');
+      return `<div class="pp-line-chart pp-ee-line-chart"><svg class="pp-line-svg" style="width:${width}px;min-width:${width}px" viewBox="0 0 ${width} ${height}" role="img" aria-label="EE component history for ${Utils.esc(person.name || userId)}">${grid}${zeroLine}${axis}${seriesMarkup}${labels}</svg></div><div class="pp-ee-series-legend" aria-label="Toggle EE component lines">${legend}</div><p class="pp-note">Each number is that component's raw contribution to Total EE. Positive values add to EE; negative values reduce it. Newest day is on the left. Click a coloured label to show or hide its line.</p>`;
     },
 
     employeeEfficiencyHistoryGraph(people) {
@@ -9050,22 +11818,24 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const userId = String(person.id || person.userId || person.playerId);
         return `<option value="${Utils.esc(userId)}" ${employeeChoice === userId ? 'selected' : ''}>${Utils.esc(person.name || userId)}</option>`;
       }).join('')}</select>`;
-      const grid = `<div class="pp-ee-wrap"><table class="pp-ee-grid"><thead><tr><th class="pp-ee-name">Employee ↓ / newest day → oldest day</th>${dates.map((date) => `<th title="${Utils.esc(Utils.dateShort(date))}">${Utils.esc(Utils.dateMonthDay(date))}</th>`).join('')}</tr></thead><tbody>${orderedPeople.map((person) => {
+      const grid = `<div class="pp-wrap pp-ee-wrap"><table class="pp-ee-grid"><thead><tr><th class="pp-ee-name">Employee ↓ / newest day → oldest day</th>${dates.map((date) => `<th title="${Utils.esc(Utils.dateShort(date))}">${Utils.esc(Utils.dateMonthDay(date))}</th>`).join('')}</tr></thead>${UI.pagedTableBody('employeeEfficiency', orderedPeople, (person) => {
         const userId = String(person && (person.id || person.userId || person.playerId) || '').trim();
         const fallback = (rowsByUser.get(userId) || []).slice(-1)[0] || {};
-        return `<tr><th class="pp-ee-name" title="${Utils.esc(`${person.name || fallback.username || userId} [${userId}]`)}">${Utils.esc(person.name || fallback.username || userId)}</th>${dates.map((date) => cellFor(byKey.get(`${userId}:${date}`))).join('')}</tr>`;
-      }).join('')}</tbody></table></div><div class="pp-ee-legend"><span class="is-up">Increase</span><span class="is-down">Decrease</span><span>Unchanged or first stored day</span><span>Hover a cell for the complete EE breakdown and wage</span></div>`;
+        const name = person.name || fallback.username || userId;
+        const role = UI.roleLabel(person.role || person.position || person.currentRole || 'Employee');
+        return `<tr><th class="pp-ee-name" title="${Utils.esc(`${name} [${userId}] · ${role}`)}"><span class="pp-ee-person"><span class="pp-ee-person-name">${Utils.esc(name)}</span><span class="pp-ee-person-role">${Utils.esc(role)}</span></span></th>${dates.map((date) => cellFor(byKey.get(`${userId}:${date}`))).join('')}</tr>`;
+      }, dates.length + 1, `${mode}:${metric.key}:${range}:${employeeChoice}`)}</table></div><div class="pp-ee-legend"><span class="is-up">Increase</span><span class="is-down">Decrease</span><span>Unchanged or first stored day</span><span>Hover a cell for the complete EE breakdown and wage</span></div>`;
       return `<div class="pp-ee-history">
         <div class="pp-graph-head">
-          <div><h3>Employee Efficiency history</h3><p>${selectedPerson ? `${Utils.esc(selectedPerson.name || employeeChoice)} raw EE components; newest completed Torn day is on the left.` : 'Current employees run down the Y axis; newest completed Torn days start on the left. Cells compare against the prior stored day.'}</p></div>
+          <div><h3>Employee Efficiency history</h3><p>${selectedPerson ? `${Utils.esc(selectedPerson.name || employeeChoice)}: each coloured line is one raw contribution to Total EE. Values above the points show the exact contribution.` : 'Current employees run down the Y axis; newest completed Torn days start on the left. Cells compare against the prior stored day.'}</p></div>
           <div class="pp-ee-controls">
             ${employeeSelect}
-            <select class="pp-select pp-select-fit" style="--select-width:13ch" data-ui-field="staffEeMode" title="Choose total EE, one raw component, or both" ${selectedPerson ? 'disabled' : ''}>
+            ${selectedPerson ? '<span class="pp-pill">Component lines</span>' : `<select class="pp-select pp-select-fit" style="--select-width:13ch" data-ui-field="staffEeMode" title="Choose total EE, one raw component, or both">
               <option value="total" ${mode === 'total' ? 'selected' : ''}>Total EE</option>
               <option value="component" ${mode === 'component' ? 'selected' : ''}>Component</option>
               <option value="both" ${mode === 'both' ? 'selected' : ''}>Both</option>
             </select>
-            <select class="pp-select pp-select-fit" style="--select-width:20ch" data-ui-field="staffEeMetric" title="Choose the raw Torn EE component" ${mode === 'total' || selectedPerson ? 'disabled' : ''}>${metrics.map((item) => `<option value="${Utils.esc(item.key)}" ${item.key === metric.key ? 'selected' : ''}>${Utils.esc(item.label)}</option>`).join('')}</select>
+            <select class="pp-select pp-select-fit" style="--select-width:20ch" data-ui-field="staffEeMetric" title="Choose the raw Torn EE component" ${mode === 'total' ? 'disabled' : ''}>${metrics.map((item) => `<option value="${Utils.esc(item.key)}" ${item.key === metric.key ? 'selected' : ''}>${Utils.esc(item.label)}</option>`).join('')}</select>`}
             <select class="pp-select pp-select-fit" style="--select-width:10ch" data-ui-field="staffEeRange" title="Choose visible history range">
               <option value="7" ${range === '7' ? 'selected' : ''}>7 days</option><option value="14" ${range === '14' ? 'selected' : ''}>14 days</option><option value="30" ${range === '30' ? 'selected' : ''}>30 days</option><option value="90" ${range === '90' ? 'selected' : ''}>90 days</option><option value="all" ${range === 'all' ? 'selected' : ''}>All</option>
             </select>
@@ -9123,14 +11893,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         str: isDirector ? () => 0 : (person) => countersFor(person).str,
         ptr: isDirector ? () => 0 : (person) => countersFor(person).ptr,
         pt: isDirector ? () => 0 : (person) => countersFor(person).pt,
-        dates: (person) => Utils.dateTimestamp(person.hiredAt || person.startedAt || person.endedAt || person.leftAt || 0),
+        dates: (person) => Utils.dateTimestamp(activeSubtab === 'past' ? (person.leftAt || person.endedAt || person.hiredAt || person.startedAt || 0) : (person.hiredAt || person.startedAt || 0)),
         days: (person) => isDirector ? UI.directorTenureDays(person) : UI.personTenureDays(person),
         source: (person) => String(person.source || '').toLowerCase(),
         lastAction: (person) => Utils.int(person.lastActionTimestamp, 0)
-      }, 'name', 'asc');
+      }, 'dates', 'desc');
       return `<div class="pp-wrap ${activeSubtab === 'past' && !isDirector ? 'pp-past-scroll' : ''}"><table class="pp-table pp-people-table">
         <thead><tr><th>#</th><th>${UI.tableSortHeader(tableId, 'name', 'Name')}</th><th>${UI.tableSortHeader(tableId, 'role', 'Role')}</th>${isDirector ? `<th>${UI.tableSortHeader(tableId, 'dates', 'Dates')}</th><th>${UI.tableSortHeader(tableId, 'days', 'Days')}</th><th>${UI.tableSortHeader(tableId, 'source', 'Source')}</th><th>Edit</th>` : `${isPastStaff ? '' : `<th>${UI.tableSortHeader(tableId, 'suggested', 'Suggested')}</th><th>${UI.tableSortHeader(tableId, 'efficiency', 'Efficiency')}</th><th>${UI.tableSortHeader(tableId, 'contract', 'Contract')}</th><th>${UI.tableSortHeader(tableId, 'suggestedWage', 'Suggested wage')}</th>`}<th title="Sponsored Trains Received">${UI.tableSortHeader(tableId, 'str', 'STR')}</th><th title="Paid Trains Received">${UI.tableSortHeader(tableId, 'ptr', 'PTR')}</th><th title="Paid Trains">${UI.tableSortHeader(tableId, 'pt', 'PT')}</th><th>${UI.tableSortHeader(tableId, 'dates', 'Dates')}</th><th>${UI.tableSortHeader(tableId, 'days', 'Days')}</th>${isPastStaff ? '' : `<th>${UI.tableSortHeader(tableId, 'lastAction', 'Last action')}</th>`}<th>Edit</th>`}</tr></thead>
-        <tbody>${sorted.map((person, index) => {
+        ${UI.pagedTableBody(tableId, sorted, (person, index) => {
           const roleName = isDirector ? (person.role || 'Director') : (person.role || 'Employee');
           const roleColor = UI.roleColor(roleName);
           const contractColor = UI.contractColor(person.contractType);
@@ -9154,7 +11924,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             ${isPastStaff ? '' : `<td>${Utils.esc(person.lastAction || '')}</td>`}
             <td><button class="pp-btn" type="button" data-action="edit-person" data-person-key="${Utils.esc(personKey)}">Edit</button></td>`}
           </tr>`;
-        }).join('')}</tbody>
+        }, isDirector ? 7 : isPastStaff ? 9 : 14)}
       </table></div>`;
     },
 
@@ -9422,9 +12192,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     wageHistoryView(person) {
       const history = Array.isArray(person.wageHistory) ? person.wageHistory.slice().sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at)) : [];
-      if (!history.length) return '<div class="pp-empty">Wage history will appear after a staff log sync.</div>';
-      const rows = history.map((entry) => `<div><strong>${Utils.money(entry.previousWage)} &rarr; ${Utils.money(entry.newWage)}</strong><br><span class="pp-note">${Utils.esc(Utils.dateShort(entry.at))}</span></div>`);
-      return `<div class="pp-role-history">${rows.join('')}</div>`;
+      const hires = Array.isArray(person.hireHistory) && person.hireHistory.length ? person.hireHistory : [{ at: UI.personHireValue(person) }].filter((row) => row.at);
+      const entries = history.map((entry) => Object.assign({type: 'change'}, entry)).concat(hires.map((entry) => ({type:'hire', at:entry.at})))
+        .sort((a, b) => Utils.dateTimestamp(a.at) - Utils.dateTimestamp(b.at) || (a.type === 'hire' ? -1 : 1));
+      if (!entries.length) return '<div class="pp-empty">Sync all to retrieve joining dates and wage changes.</div>';
+      const rows = entries.map((entry) => `<div><strong>${entry.type === 'hire' ? 'Joined &mdash; salary $0' : `${Utils.money(entry.previousWage)} &rarr; ${Utils.money(entry.newWage)}`}</strong><br><span class="pp-note">${Utils.esc(String(entry.at).length === 10 ? Utils.dateShort(entry.at) : Utils.dateTime(entry.at))}</span></div>`);
+      return `<div class="pp-role-history">${rows.join('')}</div><p class="pp-note">Starting salary is $0 at each join; subsequent changes come from Torn logs. Sync all retrieves all available hire/wage pages. Another director's changes or missing logs may leave gaps.</p>`;
     },
     strikeHistoryView(person) {
       const history = Array.isArray(person && person.strikeHistory)
@@ -9467,8 +12240,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     personCardControls(person, nav) {
       const racing = person && person.id && UI.companySupportsRacingDetails() ? `<button class="pp-btn" type="button" data-action="fetch-person-racing-skill" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="One Torn API user/personalstats request for this staff member.">&#128073; &#127937;</button>` : '';
-      const roleLog = person && person.id ? `<button class="pp-btn" type="button" data-action="sync-person-role-log" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="One Torn API v2 user/log request for this staff member. Full/custom key required.">&#128260;&#128104;&#8205;&#128188;</button>` : '';
-      const olderLog = person && person.id && person.roleLogNextUrl ? `<button class="pp-btn" type="button" data-action="sync-person-role-log-older" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="Fetch the next older Torn API v2 user/log page for this staff member.">Older log</button>` : '';
+      const roleLog = person && person.id ? `<button class="pp-btn ${UI.syncProgressClass('person-role-log')}" style="${UI.syncProgressStyle('person-role-log')}" type="button" data-action="sync-person-role-log" data-sync-action="person-role-log" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="One Torn API v2 user/log request for this staff member. Full/custom key required."${UI.apiKeyMissing() || UI.isSyncBusy() ? ' disabled' : ''}>&#128260;&#128104;&#8205;&#128188;</button>` : '';
+      const olderLog = person && person.id && person.roleLogNextUrl ? `<button class="pp-btn ${UI.syncProgressClass('person-role-log')}" style="${UI.syncProgressStyle('person-role-log')}" type="button" data-action="sync-person-role-log-older" data-sync-action="person-role-log" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="Fetch the next older Torn API v2 user/log page for this staff member."${UI.apiKeyMissing() || UI.isSyncBusy() ? ' disabled' : ''}>Older log</button>` : '';
       const fire = person && person.id && !UI.isPastPerson(person) ? `<button class="pp-btn is-danger" type="button" data-action="request-fire-person" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="Confirm, then click Torn's loaded FIRE action for this employee.">Fire</button>` : '';
       const markEx = person && !UI.isPastPerson(person) ? `<button class="pp-btn is-danger" type="button" data-action="mark-person-ex" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="Move this row to Past staff as Ex-Employee.">Mark Ex-Employee</button>` : '';
       return `<div class="pp-row-actions">${nav || ''}${racing}${roleLog}${olderLog}${fire}${markEx}<button class="pp-btn" type="button" data-action="close-person-card" data-person-key="${Utils.esc(UI.personRowKey(person))}" title="Close card">Close</button></div>`;
@@ -9543,6 +12316,20 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       return sum;
     },
+    staffTrainingCredit(person) {
+      const identityMaps = Company.identityMaps(UI.state);
+      const identity = Company.resolveIdentity(person, UI.state, identityMaps);
+      return Math.max(0, Math.round((UI.state.ledger || []).reduce((credit, entry) => {
+        if (!entry || entry.contractType !== 'paid') return credit;
+        const entryIdentity = Company.resolveIdentity({ id: entry.playerId, name: entry.playerName }, UI.state, identityMaps);
+        if (!identity || entryIdentity !== identity) return credit;
+        return credit + Math.max(0, Ledger.totals(entry, UI.state.settings).balance);
+      }, 0)));
+    },
+    personTrainingCreditView(person) {
+      const credit = UI.staffTrainingCredit(person);
+      return UI.personReadonlyValue(Utils.money(credit), 'Unspent money left after this player\'s paid training orders were converted into whole trains.');
+    },
     personMerits(person) {
       const candidates = [person];
       const id = String(person && person.id || '').trim();
@@ -9590,18 +12377,48 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     personStatValue(value) {
       return UI.personReadonlyValue(Utils.esc(Utils.formatNumber(value || 0)));
     },
+    personEffectiveness(person) {
+      const current = Company.effectiveness(person || {});
+      const total = Utils.num(current.total, Utils.num(person && (person.efficiency || person.employeeEfficiency), 0));
+      const details = Object.assign({}, current.details || {});
+      const userId = String(person && (person.id || person.userId || person.playerId) || '').trim();
+      const nameKey = Company.nameKey(person && (person.name || person.playerName || person.username));
+      const matching = Store.normaliseEmployeeDailyHistory(UI.state.staff.efficiencyHistory || [])
+        .filter((row) => {
+          const samePerson = userId
+            ? String(row.userId || '').trim() === userId
+            : nameKey && Company.nameKey(row.username) === nameKey;
+          return samePerson && Utils.num(row.efficiency, null) === total;
+        })
+        .sort((a, b) => Utils.dateTimestamp(b.observedAt) - Utils.dateTimestamp(a.observedAt))[0];
+      if (matching) {
+        [
+          ['working_stats', 'workingStats'],
+          ['settled_in', 'settledIn'],
+          ['book', 'book'],
+          ['merits', 'merits'],
+          ['director_education', 'directorEducation'],
+          ['management', 'management'],
+          ['wrong_gender', 'wrongGender'],
+          ['addiction', 'addiction'],
+          ['inactivity', 'inactivity']
+        ].forEach(([key, field]) => {
+          const value = Utils.num(matching[field], null);
+          if (!Object.prototype.hasOwnProperty.call(details, key) && Number.isFinite(value)) details[key] = value;
+        });
+      }
+      return { total, details };
+    },
     personEfficiencyView(person, align) {
-      const effectiveness = person && person.effectiveness ? person.effectiveness : null;
-      const total = Utils.num(effectiveness && effectiveness.total, Utils.num(person && (person.efficiency || person.employeeEfficiency), 0));
+      const effectiveness = UI.personEffectiveness(person || {});
+      const total = effectiveness.total;
       if (!total) return '<span class="pp-note">Not detected</span>';
-      const tooltip = effectiveness ? UI.effectivenessTooltip(effectiveness) : '';
+      const tooltip = UI.effectivenessTooltip(effectiveness);
       const details = effectiveness && effectiveness.details && typeof effectiveness.details === 'object'
         ? Object.entries(effectiveness.details).map(([key, value]) => `${UI.effectivenessLabel(key)} ${UI.effectivenessValue(value)}`).join(', ')
         : '';
       const fallbackTitle = details ? `Effectiveness ${UI.effectivenessValue(total)}: ${details}` : `Effectiveness ${UI.effectivenessValue(total)}`;
-      const attrs = tooltip
-        ? ` tabindex="0" aria-label="${Utils.esc(fallbackTitle)}" data-tooltip-html="${Utils.esc(tooltip)}"`
-        : ` aria-label="${Utils.esc(fallbackTitle)}"`;
+      const attrs = ` tabindex="0" title="${Utils.esc(fallbackTitle)}" aria-label="${Utils.esc(fallbackTitle)}" data-tooltip-html="${Utils.esc(tooltip)}"`;
       const classes = `pp-effectiveness-tip${align === 'left' ? ' is-left' : ''}`;
       return `<span class="${classes}"${attrs}>${Utils.esc(total)}</span>`;
     },
@@ -9748,6 +12565,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             <div class="pp-form">
               ${UI.field('Contract type', `<select class="pp-select" name="contractType"><option value="" ${!person.contractType ? 'selected' : ''}>Select Contract</option><option value="paid" ${person.contractType === 'paid' ? 'selected' : ''}>Paid Trains</option><option value="sponsored" ${person.contractType === 'sponsored' ? 'selected' : ''}>Sponsored Trains</option></select>`, 'span-2')}
               ${UI.field('Strikes', UI.strikeCounterBadges(person), 'span-2')}
+              ${UI.field('Training credit', UI.personTrainingCreditView(person), 'span-2')}
             </div>
             ${UI.cardSection('current-card:working-stats', 'Working stats', workingStats)}
             ${UI.cardSection('current-card:employment-information', 'Employment information', employmentInfo)}
@@ -9779,7 +12597,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             ${UI.field('Source', `<input class="pp-input" value="${Utils.esc(person.source || 'Not detected')}" disabled>`, 'span-2')}
             ${UI.field('Known aliases', `<input class="pp-input" value="${Utils.esc(aliases || 'None')}" disabled>`, 'span-3')}
             <div class="pp-form-title">Training snapshot</div>
-            ${UI.field('Training totals', `<div class="pp-statline">${(() => { const counters = UI.staffTrainCounters(person); return UI.stat('STR', counters.str) + UI.stat('PTR', counters.ptr) + UI.stat('PT', counters.pt); })()}</div>`, 'span-6')}
+            ${UI.field('Training totals', `<div class="pp-statline">${(() => { const counters = UI.staffTrainCounters(person); return UI.stat('STR', counters.str) + UI.stat('PTR', counters.ptr) + UI.stat('PT', counters.pt) + UI.stat('Credit', Utils.money(UI.staffTrainingCredit(person))); })()}</div>`, 'span-6')}
             <div class="pp-form-title">History</div>
             ${UI.field('Role history', UI.roleHistoryView(person), 'span-6')}
             ${UI.field('Company rank history', UI.rankHistoryView(person), 'span-3')}
@@ -9877,12 +12695,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
                 <h2>Identity</h2>
                 <p>Local identity, API key handling, date format, and display theme.</p>
               </div>
+              <div class="pp-row-actions">
+                <label class="pp-title-switch" title="Skip loading and processing saved company-news history for a faster startup"><input type="checkbox" data-ui-check="timelineEnabled" ${state.ui.timelineEnabled !== false ? 'checked' : ''}> Load timeline at startup</label>
+                <label class="pp-title-switch" title="Apply this preference the next time the userscript loads"><input type="checkbox" data-ui-check="startMinimized" ${state.ui.startMinimized === true ? 'checked' : ''}> Start minimized</label>
+              </div>
             </div>
             <div class="pp-content">
               <form data-settings-form class="pp-form pp-identity-settings">
                 ${UI.field('Torn API key (Minimal/Full)', UI.apiKeyControl(), `span-3 pp-compact-field${apiMissing ? ' pp-api-key-missing' : ''}`)}
               ${UI.field('Key access', UI.keyInfoStatus(), 'span-3')}
-              ${UI.field('Sync center', UI.syncControlPanel(), 'span-6')}
+              <div class="pp-field span-6" role="group" aria-labelledby="pp-sync-center-label">
+                <span id="pp-sync-center-label">Sync center</span>
+                ${UI.syncControlPanel()}
+              </div>
                 ${UI.field('User ID', `<input class="pp-input" name="userId" inputmode="numeric" value="${Utils.esc(state.settings.userId)}" disabled title="Auto-filled from Torn key info.">`)}
                 ${UI.field('Username', `<input class="pp-input" name="userName" value="${Utils.esc(state.settings.userName)}">`)}
                 ${UI.field('Company ID', `<input class="pp-input" name="companyId" inputmode="numeric" value="${Utils.esc(state.settings.companyId)}" disabled title="Auto-filled from Torn key info or Business Profile sync.">`)}
@@ -9910,7 +12735,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         <div class="pp-head">
           <div>
             <h3>Training setup</h3>
-            <p>Detected train supply and paid queue limits.</p>
+            <p>Detected train supply, paid queue limits, and how bought trains are shared.</p>
           </div>
         </div>
         <div class="pp-content">
@@ -9919,18 +12744,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             ${UI.field('Company rating', `<input class="pp-input" name="companyStars" inputmode="numeric" min="1" max="10" value="${Utils.esc(state.settings.companyStars)}" disabled>`)}
             ${UI.field('Trainings / day', `<input class="pp-input" value="${Utils.esc(Planner.dailySupply(state.settings))}" disabled>`)}
             ${UI.field('Paid cap / day', UI.paidCapSelect(state.settings), 'pp-compact-field')}
+            ${UI.field('Bought-train allocation', UI.paidAllocationSelect(state.settings), 'span-2')}
             <label class="pp-field"><span class="pp-note">Trainer role</span><span><input type="checkbox" name="trainerAutoDetect" ${state.settings.trainerAutoDetect !== false ? 'checked' : ''}> Auto-Detect</span></label>
+            <div class="pp-field span-6"><span class="pp-note">Split shares the paid cap equally between active buyers (4 / 4 when the paid cap is 8 and two buyers are waiting). The numbered choices set the oldest/next-buyer share; unused slots safely fall back to the next paid order. Any capacity left after the paid cap remains in sponsored/free rotation.</span></div>
             <div class="pp-field span-6"><span class="pp-note">Detected setup: company rating comes from profile sync and Trainer comes from staff sync when Auto-Detect is enabled. Current trainer bonus: ${state.settings.trainerAssigned ? 'yes' : 'no'}.</span></div>
-            <div class="pp-form-title">Auto mode priority</div>
-            <div class="pp-priority-grid">
-              ${UI.field('Queue standard', UI.plannerQueuePolicySelect(), 'pp-compact-field')}
-              <label class="pp-field"><span class="pp-note">Paid orders first</span><span><input type="checkbox" name="plannerPaidFirst" ${state.settings.plannerPriority && state.settings.plannerPriority.paidFirst !== false ? 'checked' : ''}> Enabled</span></label>
-              ${UI.field('Addiction weight', `<input class="pp-input" name="plannerAddictionWeight" inputmode="decimal" value="${Utils.esc(state.settings.plannerPriority && state.settings.plannerPriority.addictionWeight || 1)}">`, 'pp-compact-field')}
-              <label class="pp-field"><span class="pp-note">Addiction penalty</span><span><input type="checkbox" name="plannerAddictionEnabled" ${state.settings.plannerPriority && state.settings.plannerPriority.addictionEnabled !== false ? 'checked' : ''}> Enabled</span></label>
-              ${UI.field('Inactivity weight', `<input class="pp-input" name="plannerInactivityWeight" inputmode="decimal" value="${Utils.esc(state.settings.plannerPriority && state.settings.plannerPriority.inactivityWeight || 1)}">`, 'pp-compact-field')}
-              <label class="pp-field"><span class="pp-note">Inactivity penalty</span><span><input type="checkbox" name="plannerInactivityEnabled" ${state.settings.plannerPriority && state.settings.plannerPriority.inactivityEnabled !== false ? 'checked' : ''}> Enabled</span></label>
-            </div>
-            <div class="pp-field span-6"><span class="pp-note">Paid orders first prioritizes paid staff with remaining trains. Queue standard controls sponsored/free capacity: director-selected slots, full rotation, lower stats, assigned-role catch-up, or role need. Addiction and inactivity can still lower priority.</span></div>
           </form>
         </div>
       </section>`;
@@ -9959,7 +12776,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             <div class="pp-field span-6"><div class="pp-row-actions"><button class="pp-btn" type="button" data-action="add-loyalty-tier">Add loyalty tier</button></div></div>
             <div class="pp-form-title">Log trigger</div>
             ${UI.field('Trigger text', `<input class="pp-input" name="logTrigger" value="${Utils.esc(state.settings.logTrigger || '!train')}" placeholder="!train">`, 'span-2 pp-compact-field')}
-            <div class="pp-field span-4"><span class="pp-note">Import from log scans the latest 100 matching Torn log rows and imports only rows containing this trigger.</span></div>
+            <div class="pp-field span-4"><span class="pp-note">Import from log scans the latest 100 matching Torn log rows. Extra message text is allowed, and a leading trigger symbol such as ! may be omitted.</span></div>
           </form>
         </div>
       </section>`;
@@ -9975,23 +12792,102 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           </div>
         </div>
         <div class="pp-content"><form data-wage-form class="pp-form">
-          ${UI.field('Base wage', `<input class="pp-input" name="baseWage" inputmode="numeric" value="${Utils.esc(state.settings.wage.baseWage)}">`, 'span-2')}
-          ${UI.field('MAN weight', `<input class="pp-input" name="manWeight" inputmode="decimal" value="${Utils.esc(state.settings.wage.manWeight)}">`)}
-          ${UI.field('INT weight', `<input class="pp-input" name="intWeight" inputmode="decimal" value="${Utils.esc(state.settings.wage.intWeight)}">`)}
-          ${UI.field('END weight', `<input class="pp-input" name="endWeight" inputmode="decimal" value="${Utils.esc(state.settings.wage.endWeight)}">`)}
-          ${UI.field('Cash / stat', `<input class="pp-input" name="statCashRate" inputmode="decimal" value="${Utils.esc(state.settings.wage.statCashRate)}">`)}
-          ${UI.field('Merit bonus %', `<input class="pp-input" name="meritBonusPercent" inputmode="decimal" value="${Utils.esc(state.settings.wage.meritBonusPercent)}">`)}
-          ${UI.field('Addiction penalty %', `<input class="pp-input" name="addictionPenaltyPercent" inputmode="decimal" value="${Utils.esc(state.settings.wage.addictionPenaltyPercent)}">`)}
-          ${UI.field('Inactivity penalty %', `<input class="pp-input" name="inactivityPenaltyPercent" inputmode="decimal" value="${Utils.esc(state.settings.wage.inactivityPenaltyPercent)}">`)}
-          ${UI.field('Inactive days', `<input class="pp-input" name="inactiveDaysThreshold" inputmode="numeric" value="${Utils.esc(state.settings.wage.inactiveDaysThreshold)}">`)}
+          ${UI.field('Base wage', `<input class="pp-input" type="number" step="any" name="baseWage" inputmode="decimal" value="${Utils.esc(state.settings.wage.baseWage)}">`, 'span-2')}
+          ${UI.field('MAN weight', `<input class="pp-input" type="number" step="any" name="manWeight" inputmode="decimal" value="${Utils.esc(state.settings.wage.manWeight)}">`)}
+          ${UI.field('INT weight', `<input class="pp-input" type="number" step="any" name="intWeight" inputmode="decimal" value="${Utils.esc(state.settings.wage.intWeight)}">`)}
+          ${UI.field('END weight', `<input class="pp-input" type="number" step="any" name="endWeight" inputmode="decimal" value="${Utils.esc(state.settings.wage.endWeight)}">`)}
+          ${UI.field('Cash / stat', `<input class="pp-input" type="number" step="any" name="statCashRate" inputmode="decimal" value="${Utils.esc(state.settings.wage.statCashRate)}">`)}
+          ${UI.field('Merit bonus %', `<input class="pp-input" type="number" step="any" name="meritBonusPercent" inputmode="decimal" value="${Utils.esc(state.settings.wage.meritBonusPercent)}">`)}
+          ${UI.field('Addiction penalty %', `<input class="pp-input" type="number" step="any" name="addictionPenaltyPercent" inputmode="decimal" value="${Utils.esc(state.settings.wage.addictionPenaltyPercent)}">`)}
+          ${UI.field('Inactivity penalty %', `<input class="pp-input" type="number" step="any" name="inactivityPenaltyPercent" inputmode="decimal" value="${Utils.esc(state.settings.wage.inactivityPenaltyPercent)}">`)}
+          ${UI.field('Inactive days', `<input class="pp-input" type="number" step="any" name="inactiveDaysThreshold" inputmode="decimal" value="${Utils.esc(state.settings.wage.inactiveDaysThreshold)}">`)}
           ${UI.wageRoleCalculator()}
         </form></div>
-      </section></div>`;
+      </section>${UI.wageRoiPanel()}</div>`;
+    },
+
+    wageRoiRows() {
+      return CompanyInsights.staff(UI.state).map(person => {
+        const resolved = Wages.resolvedEmployee(person, UI.state);
+        const requirements = (UI.state.settings.wageRoleRequirements || {})[UI.roleKey(person.role)];
+        return CompanyInsights.roi(resolved, UI.state.ledger, requirements, UI.state.settings);
+      });
+    },
+    wageRoiPanel() {
+      const all = UI.wageRoiRows();
+      const filter = UI.state.ui.wageRoiRole || '';
+      const rows = UI.sortedRows('wageRoi', all.filter(row => !filter || row.role === filter), {
+        name: row => row.name, role: row => row.role, wage: row => row.wage,
+        effectiveness: row => row.effectiveness, fit: row => row.fit,
+        trainingValue: row => row.trainingValue, score: row => row.score, priority: row => row.priority
+      }, 'score', 'desc');
+      const roles = Array.from(new Set(all.map(row => row.role))).sort();
+      return `<section class="pp-panel mh-panel" style="grid-column:1/-1"><div class="pp-head"><div><h2>Wage ROI analysis</h2><p>Compare staff effectiveness, role fit, and recorded training value.</p></div></div>
+        <div class="pp-content">
+          <label class="mh-control">Role <select class="pp-select mh-select" data-ui-field="wageRoiRole"><option value="">All roles</option>${roles.map(role => `<option value="${Utils.esc(role)}"${role === filter ? ' selected' : ''}>${Utils.esc(role)}</option>`).join('')}</select></label>
+          <p class="mh-muted">PE comparison score = effectiveness × role fit ÷ (daily wage + all recorded training-order value) × 10,000. Training orders may be employee purchases; this is a comparison score, not an accounting return. Priority 1 means review first. Missing role requirements use PE's neutral fit of 100% and are marked below.</p>
+          <div class="pp-wrap"><table class="pp-table mh-table"><thead class="mh-table-head"><tr>${[['name','Employee'],['role','Role'],['wage','Daily wage'],['effectiveness','Effectiveness'],['fit','Role fit'],['trainingValue','Training value'],['score','PE score'],['priority','Review priority']].map(([key, label]) => `<th>${UI.tableSortHeader('wageRoi', key, label)}</th>`).join('')}</tr></thead>
+          ${UI.pagedTableBody('wageRoi', rows, row => `<tr class="mh-table-row"><td><button class="pp-btn mh-button" type="button" data-action="edit-person" data-person-key="${Utils.esc(row.id)}">${Utils.esc(row.name)}</button></td><td>${Utils.esc(row.role)}</td><td>${Utils.money(row.wage)}</td><td>${row.effectiveness}</td><td>${row.requirementsKnown ? `${Math.round(row.fit * 100)}%` : 'Not configured (100%)'}</td><td>${Utils.money(row.trainingValue)}</td><td>${row.score.toFixed(2)}</td><td>${row.priority}</td></tr>`, 8, filter)}</table></div>
+          <p class="mh-muted">${rows.length} staff shown · ${Utils.money(rows.reduce((sum, row) => sum + row.wage, 0))} daily wages. Configure MAN, INT and END requirements above to improve role-fit comparisons.</p>
+        </div></section>`;
+    },
+    companyGoalProgress() {
+      // Use actual wage handling even if the user hides wages in the Balance view.
+      const includeWages = UI.state.ui.dailyBalanceIncludeWages;
+      const memo = UI.renderMemo;
+      try {
+        UI.state.ui.dailyBalanceIncludeWages = true;
+        UI.renderMemo = {};
+        return CompanyInsights.goalProgress(UI.state, UI.dailyBalanceRows());
+      } finally {
+        UI.state.ui.dailyBalanceIncludeWages = includeWages;
+        UI.renderMemo = memo;
+      }
+    },
+    companyGoalsPanel() {
+      const progress = UI.companyGoalProgress();
+      const goals = progress.goals;
+      const targetMix = Object.entries(goals.target_staff_mix).map(([role, target]) => `${role} = ${target}`).join('\n');
+      return `<section class="pp-panel mh-panel" style="grid-column:1/-1"><div class="pp-head"><div><h2>Company goals</h2><p>Track company rating, weekly operating profit, and staffing targets.</p></div></div><div class="pp-content">
+        <div class="pp-form" data-company-goals>
+          <label class="pp-field mh-control">Target rating (0 = unset)<input class="pp-input mh-input" name="targetRating" type="number" min="0" max="10" step="1" value="${goals.target_rating}"></label>
+          <label class="pp-field mh-control">Weekly profit target (0 = unset)<input class="pp-input mh-input" name="targetProfit" type="number" min="0" step="1" value="${goals.target_weekly_profit}"></label>
+          <label class="pp-field span-6 mh-control">Staff targets — one role = count per line<textarea class="pp-input mh-input" name="targetMix" rows="4" placeholder="Manager = 1&#10;Technician = 7">${Utils.esc(targetMix)}</textarea></label>
+          <div class="pp-field span-6"><button class="pp-btn mh-button" type="button" data-action="save-company-goals">Save goals</button></div>
+        </div>
+        <p>Rating: ${progress.rating} / ${goals.target_rating || 'Not set'}${goals.target_rating ? ` (${Math.round(progress.ratingPercent)}%)` : ''}</p>
+        ${progress.end ? `<p>Operating profit: ${Utils.money(progress.profit)} / ${goals.target_weekly_profit ? Utils.money(goals.target_weekly_profit) : 'Not set'} · ${Utils.esc(progress.start)} to ${Utils.esc(progress.end)} · ${progress.days}/7 report days.</p><p class="mh-muted">${progress.complete && progress.costsKnown ? 'Report and operating-cost coverage is complete; wages use dated staff history.' : 'Partial figures: report days or wage/advertising/restocking history are missing. Days with unknown wages are excluded from profit.'} Profit includes wages and known stock purchases, excludes training sales, and is based on the displayed dates.</p>` : '<p class="mh-muted">Sync company news to calculate progress toward a weekly profit target.</p>'}
+        <div class="pp-wrap"><table class="pp-table mh-table"><thead><tr><th>Role</th><th>Current</th><th>Target</th><th>Staffing gap</th></tr></thead><tbody>${progress.roles.map(row => `<tr><td>${Utils.esc(row.role)}</td><td>${row.current}</td><td>${row.target === null ? 'Not set' : row.target}</td><td>${row.target === null ? '—' : row.current < row.target ? `${row.target - row.current} needed` : row.current > row.target ? `${row.current - row.target} above target` : 'Met'}</td></tr>`).join('') || '<tr><td colspan="4">No staff or targets yet.</td></tr>'}</tbody></table></div>
+      </div></section>`;
+    },
+    saveCompanyGoals(root) {
+      const container = root.querySelector('[data-company-goals]');
+      if (!container) return;
+      const rating = Number(container.querySelector('[name="targetRating"]').value);
+      const profit = Number(container.querySelector('[name="targetProfit"]').value);
+      const mix = {};
+      const rawMix = container.querySelector('[name="targetMix"]').value;
+      try {
+        if (!Number.isInteger(rating) || rating < 0 || rating > 10 || !Number.isSafeInteger(profit) || profit < 0) throw new Error('Use a rating from 0 to 10 and a non-negative whole-dollar profit target.');
+        const seen = new Set();
+        for (const line of rawMix.split(/\r?\n/).filter(line => line.trim())) {
+          const match = line.match(/^\s*(.+?)\s*=\s*(\d+)\s*$/);
+          if (!match || !Number.isSafeInteger(Number(match[2]))) throw new Error('Enter each staff target as Role = count.');
+          const role = match[1].trim();
+          if (seen.has(role.toLowerCase()) || ['__proto__', 'constructor', 'prototype'].includes(role)) throw new Error('Each role needs a unique name.');
+          seen.add(role.toLowerCase());
+          mix[role] = Number(match[2]);
+        }
+        CompanyInsights.saveGoals(UI.state, { target_rating: rating, target_weekly_profit: profit, target_staff_mix: mix });
+        Store.save(UI.state);
+        UI.saveRender('Company goals saved for this account and company.');
+      } catch (error) { UI.toast(error.message); }
     },
 
     dataReportsPage() {
       const state = UI.state;
       return `<div class="pp-grid">
+        ${UI.companyGoalsPanel()}
         ${UI.companyWorkspacesPanel()}
         ${UI.scriptUserProfilePanel()}
         <section class="pp-panel" data-tour="data-reports">
@@ -10042,19 +12938,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         <div class="pp-head">
           <div>
             <h2>Company workspaces</h2>
-            <p>Keep separate cloud ledgers, history, and settings for each company.</p>
+            <p>Your verified current company opens automatically. Historical company data stays separate.</p>
           </div>
           <button class="pp-btn is-primary" type="button" data-action="upload-company-workspace">Upload current company</button>
         </div>
         <div class="pp-content">
           ${Store.canUseCloudWorkspace(UI.state) ? `<p class="pp-note">Active workspace: ${Utils.esc(Store.companyLabel(UI.state))}</p>` : '<div class="pp-empty">Cloud workspaces require a saved Torn API key, User ID, and synced Company ID.</div>'}
-          <p class="pp-note">For Free cloud storage, your Torn API key is sent to the Pythagoras API over HTTPS only to verify your Torn user ID and current company ID. The backend does not store the key.</p>
-          ${rows.length ? `<div class="pp-wrap" style="margin-top:10px"><table class="pp-table is-compact"><thead><tr><th>#</th><th>Company</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${rows.map((row, index) => `<tr>
+          <p class="pp-note">For Free cloud storage, your Torn API key is sent to the Pythagoras API over HTTPS only to verify your Torn user ID, current company ID, and current-director role. The backend does not store the key.</p>
+          ${rows.length ? `<div class="pp-wrap" style="margin-top:10px"><table class="pp-table is-compact"><thead><tr><th>#</th><th>Company</th><th>Updated</th><th>Actions</th></tr></thead>${UI.pagedTableBody('companyWorkspaces', rows, (row, index) => `<tr>
             <td>${index + 1}</td>
             <td>${Utils.esc(row.label || row.companyName || row.companyId || row.key)}${row.key === activeKey ? ' <span class="pp-note">(active)</span>' : ''}</td>
             <td>${Utils.esc(Utils.dateTime(row.updatedAt))}</td>
-            <td><div class="pp-row-actions"><button class="pp-btn" type="button" data-action="switch-company-workspace" data-company-key="${Utils.esc(row.key)}" ${row.key === activeKey ? 'disabled' : ''}>Switch</button><button class="pp-btn is-danger" type="button" data-action="delete-company-workspace" data-company-key="${Utils.esc(row.key)}" ${row.key === activeKey ? 'disabled' : ''}>Delete</button></div></td>
-          </tr>`).join('')}</tbody></table></div>` : '<div class="pp-empty" style="margin-top:10px">No saved company workspaces yet.</div>'}
+            <td><div class="pp-row-actions"><button class="pp-btn" type="button" data-action="switch-company-workspace" data-company-key="${Utils.esc(row.key)}" ${row.key === activeKey ? 'disabled' : ''}>Open</button><button class="pp-btn is-danger" type="button" data-action="delete-company-workspace" data-company-key="${Utils.esc(row.key)}" ${row.key === activeKey ? 'disabled' : ''}>Delete</button></div></td>
+          </tr>`, 4)}</table></div>` : '<div class="pp-empty" style="margin-top:10px">No saved company workspaces yet.</div>'}
         </div>
       </section>`;
     },
@@ -10156,7 +13052,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           </div>
         </div>
         <div class="pp-content">
-          ${rows.length ? `<div class="pp-wrap"><table class="pp-table is-compact"><thead><tr><th>#</th><th>Company</th><th>Type</th><th>Status</th><th>Role</th><th>From</th><th>To</th><th>Days</th></tr></thead><tbody>${rows.map((row, index) => `<tr>
+          ${rows.length ? `<div class="pp-wrap"><table class="pp-table is-compact"><thead><tr><th>#</th><th>Company</th><th>Type</th><th>Status</th><th>Role</th><th>From</th><th>To</th><th>Days</th></tr></thead>${UI.pagedTableBody('employmentHistory', rows, (row, index) => `<tr>
             <td>${index + 1}</td>
             <td>${Utils.esc(row.company)}</td>
             <td>${Utils.esc(row.typeName || 'Not detected')}</td>
@@ -10165,7 +13061,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             <td>${Utils.esc(row.start ? Utils.dateShort(row.start) : 'Not detected')}</td>
             <td>${Utils.esc(row.end ? Utils.dateShort(row.end) : 'Now')}</td>
             <td>${Utils.esc(row.days || '')}</td>
-          </tr>`).join('')}</tbody></table></div>` : '<div class="pp-empty">No local employment history found for the configured user yet.</div>'}
+          </tr>`, 8)}</table></div>` : '<div class="pp-empty">No local employment history found for the configured user yet.</div>'}
         </div>
       </section>`;
     },
@@ -10198,15 +13094,28 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     notificationSettingsPanel() {
       const settings = UI.notificationSettings();
+      const state = UI.state;
       return `<section class="pp-panel" data-tour="notification-rules">
         <div class="pp-head">
           <div>
-            <h3>Notification rules</h3>
-            <p>Choose which operational warnings appear above the containers and on the minimized pill.</p>
+            <h3>Automation & notification rules</h3>
+            <p>Control sponsored/free eligibility and operational warnings in one place.</p>
           </div>
         </div>
         <div class="pp-content">
-          <form data-notifications-form class="pp-form">
+          <form data-settings-form class="pp-form">
+            <div class="pp-form-title">Auto sponsored/free rules</div>
+            <div class="pp-priority-grid">
+              ${UI.field('Queue standard', UI.plannerQueuePolicySelect(), 'pp-compact-field')}
+              ${UI.field('Eligibility rule', UI.plannerRiskModeSelect(), 'pp-compact-field')}
+              <label class="pp-field"><span class="pp-note">Paid orders first</span><span><input type="checkbox" name="plannerPaidFirst" ${state.settings.plannerPriority && state.settings.plannerPriority.paidFirst !== false ? 'checked' : ''}> Enabled</span></label>
+              <label class="pp-field"><span class="pp-note">Addiction impact</span><span><input type="checkbox" name="plannerAddictionEnabled" ${state.settings.plannerPriority && state.settings.plannerPriority.addictionEnabled !== false ? 'checked' : ''}> Use for sponsored/free</span></label>
+              <label class="pp-field"><span class="pp-note">Inactivity impact</span><span><input type="checkbox" name="plannerInactivityEnabled" ${state.settings.plannerPriority && state.settings.plannerPriority.inactivityEnabled !== false ? 'checked' : ''}> Use for sponsored/free</span></label>
+            </div>
+            <div class="pp-field span-6"><span class="pp-note"><strong>Fixed thresholds</strong> excludes sponsored/free staff at the notification values below. <strong>Merits + negative impacts</strong> requires Merits + Addiction + Inactivity to be above 0; zero is excluded. All eligible staff receive one train before repeats. Paid trains ignore these eligibility rules and use the position stored on each ledger order.</span></div>
+          </form>
+          <form data-notifications-form class="pp-form pp-rule-notifications">
+            <div class="pp-form-title">Operational notifications</div>
             <div class="pp-notification-grid">
               <div class="pp-notification-rule">
                 ${UI.field('Low-stock threshold %', `<input class="pp-input" name="notifyStockThreshold" inputmode="numeric" value="${Utils.esc(settings.stock.thresholdPercent)}">`)}
@@ -10485,8 +13394,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const man = Utils.num(req.man, 0);
         const int = Utils.num(req.int, 0);
         const end = Utils.num(req.end, 0);
-        const preview = Wages.estimate({ man, int, end, merits: 0, addiction: 0, inactiveDays: 0 }, UI.state.settings);
-        return { key, label, man, int, end, preview, total: man + int + end };
+        const employee = { role: label, man, int, end, merits: 0, addiction: 0, inactiveDays: 0 };
+        const effectiveStatKeys = Wages.effectiveStatKeys(employee, UI.state.settings, req);
+        const preview = Wages.estimate(employee, UI.state.settings, req);
+        const total = effectiveStatKeys.reduce((sum, stat) => sum + Utils.num(employee[stat], 0), 0);
+        return { key, label, man, int, end, effectiveStatKeys, preview, total };
       });
       const sorted = UI.sortedRows('wageRoles', rows, {
         role: (row) => String(row.label || '').toLowerCase(),
@@ -10496,10 +13408,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         total: (row) => row.total,
         preview: (row) => row.preview
       }, 'role', 'asc');
-      return `<div class="pp-field span-6"><span>Role wage calculator</span><div class="pp-wrap"><table class="pp-table"><thead><tr><th>#</th><th>${UI.tableSortHeader('wageRoles', 'role', 'Role')}</th><th>${UI.tableSortHeader('wageRoles', 'man', 'Min MAN')}</th><th>${UI.tableSortHeader('wageRoles', 'int', 'Min INT')}</th><th>${UI.tableSortHeader('wageRoles', 'end', 'Min END')}</th><th>${UI.tableSortHeader('wageRoles', 'total', 'Total stat sum')}</th><th>${UI.tableSortHeader('wageRoles', 'preview', 'Preview')}</th></tr></thead><tbody>${sorted.map((row, index) => {
+      return `<div class="pp-field span-6"><span>Role wage calculator</span><div class="pp-wrap"><table class="pp-table"><thead><tr><th>#</th><th>${UI.tableSortHeader('wageRoles', 'role', 'Role')}</th><th>${UI.tableSortHeader('wageRoles', 'man', 'Min MAN')}</th><th>${UI.tableSortHeader('wageRoles', 'int', 'Min INT')}</th><th>${UI.tableSortHeader('wageRoles', 'end', 'Min END')}</th><th>Effective stats</th><th>${UI.tableSortHeader('wageRoles', 'total', 'Effective total')}</th><th>${UI.tableSortHeader('wageRoles', 'preview', 'Preview')}</th></tr></thead><tbody>${sorted.map((row, index) => {
         const key = row.key;
-        return `<tr data-wage-role="${Utils.esc(key)}"><td>${index + 1}</td><td>${Utils.esc(row.label)}</td><td><input class="pp-inline" name="wageRole:${Utils.esc(key)}:man" inputmode="numeric" value="${Utils.esc(row.man)}"></td><td><input class="pp-inline" name="wageRole:${Utils.esc(key)}:int" inputmode="numeric" value="${Utils.esc(row.int)}"></td><td><input class="pp-inline" name="wageRole:${Utils.esc(key)}:end" inputmode="numeric" value="${Utils.esc(row.end)}"></td><td>${Utils.esc(row.total)}</td><td>${Utils.money(row.preview)}</td></tr>`;
-      }).join('')}</tbody></table></div><span class="pp-note">Edits save automatically. Wage previews refresh as values change.</span></div>`;
+        return `<tr data-wage-role="${Utils.esc(key)}"><td>${index + 1}</td><td>${Utils.esc(row.label)}</td><td><input class="pp-inline" type="number" step="any" name="wageRole:${Utils.esc(key)}:man" inputmode="decimal" value="${Utils.esc(row.man)}"></td><td><input class="pp-inline" type="number" step="any" name="wageRole:${Utils.esc(key)}:int" inputmode="decimal" value="${Utils.esc(row.int)}"></td><td><input class="pp-inline" type="number" step="any" name="wageRole:${Utils.esc(key)}:end" inputmode="decimal" value="${Utils.esc(row.end)}"></td><td>${Utils.esc(row.effectiveStatKeys.map((stat) => stat.toUpperCase()).join(' + '))}</td><td>${Utils.esc(row.total)}</td><td>${Utils.money(row.preview)}</td></tr>`;
+      }).join('')}</tbody></table></div><span class="pp-note">Edits save automatically. All wage values accept decimals. Previews use only the role's primary and secondary stats; the ineffective third stat is excluded.</span></div>`;
     },
     apiKeyControl() {
       const state = UI.state;
@@ -10523,6 +13435,150 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     syncJob(id) {
       return UI.syncJobs[id] || null;
     },
+    runningSyncJobs() {
+      return Object.entries(UI.syncJobs)
+        .filter(([, job]) => job && job.status === 'running')
+        .map(([id, job]) => ({ id, job }));
+    },
+    isSyncBusy() {
+      return UI.runningSyncJobs().length > 0;
+    },
+    activeSyncLabel() {
+      const active = UI.runningSyncJobs()[0];
+      return active && active.job && active.job.label ? active.job.label : 'Another sync';
+    },
+    stopPendingWorkspaceWrites() {
+      [UI.staffCardCloudTimer, UI.settingsCloudTimer, UI.ledgerCloudTimer, UI.workspaceMirrorTimer].forEach((timer) => clearTimeout(timer));
+      UI.staffCardCloudTimer = null;
+      UI.settingsCloudTimer = null;
+      UI.ledgerCloudTimer = null;
+      UI.workspaceMirrorTimer = null;
+    },
+    async applyVerifiedWorkspaceIdentity(data, options) {
+      const opts = options || {};
+      const previous = UI.state;
+      const reconciled = Store.reconcileVerifiedIdentity(previous, data);
+      if (reconciled.changed) {
+        UI.stopPendingWorkspaceWrites();
+        if (reconciled.oldCompanyId) Store.saveCompanySnapshot(previous);
+        Store.clearCompanyLocalCaches();
+      }
+      UI.state = reconciled.state;
+      let workspaceError = '';
+      if (UI.state.settings.companyId) {
+        try {
+          if (opts.syncId) UI.syncStep(opts.syncId, 'Loading the verified company workspace from Pythagoras API.', 5);
+          UI.state = await Store.loadCloudWorkspace(UI.state, { strict: true });
+          await Store.saveVerifiedSessionIdentity(UI.state);
+        } catch (error) {
+          Store.clearVerifiedSessionIdentity();
+          workspaceError = error && error.message ? error.message : String(error);
+          UI.state.sync = UI.state.sync || {};
+          UI.state.sync.workspaceLoadError = workspaceError;
+        }
+      } else {
+        Store.clearVerifiedSessionIdentity();
+        workspaceError = 'This Torn account is not currently attached to a company.';
+        UI.state.sync = UI.state.sync || {};
+        UI.state.sync.workspaceLoadError = workspaceError;
+      }
+      Store.save(UI.state, { skipMirror: true });
+      if (reconciled.changed || opts.render) UI.render(UI.currentRoot(), UI.currentRoot().ownerDocument);
+      const transitionMessage = reconciled.transition && reconciled.transition.message || '';
+      const message = [transitionMessage, workspaceError ? `Workspace access was not loaded: ${workspaceError}` : ''].filter(Boolean).join(' ');
+      if (message && opts.notify !== false) UI.toast(message);
+      return Object.assign({}, reconciled, { ok: !workspaceError, workspaceError, state: UI.state });
+    },
+    ensureCurrentWorkspace(options) {
+      if (UI.identityCheckTask) return UI.identityCheckTask;
+      const opts = options || {};
+      const task = (async () => {
+        const key = String(UI.state.settings.apiKey || '').trim();
+        if (!key) return { ok: false, message: 'Add an API key first.' };
+        try {
+          if (opts.syncId) UI.syncStep(opts.syncId, 'Verifying the current Torn account and company.', 3);
+          const data = await ApiClient.keyInfo(key);
+          const result = await UI.applyVerifiedWorkspaceIdentity(data, opts);
+          return Object.assign({ message: result.workspaceError || '' }, result);
+        } catch (error) {
+          const message = `Current Torn identity could not be verified: ${error && error.message ? error.message : error}`;
+          UI.state.sync = UI.state.sync || {};
+          UI.state.sync.workspaceLoadError = message;
+          Store.save(UI.state, { skipMirror: true });
+          if (opts.notify !== false) UI.toast(message);
+          return { ok: false, message, error };
+        }
+      })();
+      const pending = task.finally(() => {
+        if (UI.identityCheckTask === pending) UI.identityCheckTask = null;
+      });
+      UI.identityCheckTask = pending;
+      return pending;
+    },
+    runSyncAction(action, button) {
+      const personKey = button && button.dataset ? button.dataset.personKey || '' : '';
+      const handlers = {
+        'sync-all': () => UI.syncAll(),
+        'smart-sync': () => UI.smartSync(),
+        'sync-training-log': () => UI.syncTrainingLog(),
+        'sync-staff-history': () => UI.syncCompanyStaffLogs(),
+        'import-training-orders-log': () => UI.importTrainingOrdersFromLog(),
+        'sync-past-staff': () => UI.syncPastStaff(),
+        'sync-news': () => UI.syncNews(),
+        'sync-news-backfill': () => UI.syncNews({ backfill: true }),
+        'sync-employees': () => UI.syncEmployees(),
+        'sync-business': () => UI.syncBusiness(),
+        'sync-profile': () => UI.syncProfile(),
+        'sync-detailed': () => UI.syncDetailed(),
+        'sync-stock': () => UI.syncStock(),
+        'sync-stock-costs': () => UI.syncStockCosts(),
+        'sync-stock-costs-older': () => UI.syncStockCosts({ older: true }),
+        'sync-testimonials': () => UI.syncTestimonials(),
+        'sync-testimonials-older': () => UI.syncTestimonials({ older: true }),
+        'sync-person-role-log': () => UI.syncPersonRoleLog(personKey),
+        'sync-person-role-log-older': () => UI.syncPersonRoleLog(personKey, { older: true })
+      };
+      const handler = handlers[action];
+      if (!handler) return false;
+      if (UI.identityCheckTask) {
+        UI.toast('Current company verification is already running. Wait for it to finish before starting another sync.');
+        return true;
+      }
+      if (UI.isSyncBusy()) {
+        UI.toast(`${UI.activeSyncLabel()} is already running. Wait for it to finish before starting another sync.`);
+        return true;
+      }
+      try {
+        const needsCompanyWorkspace = !['sync-testimonials', 'sync-testimonials-older'].includes(action);
+        const preflightId = 'verify-workspace';
+        if (needsCompanyWorkspace) UI.beginSync(preflightId, action === 'smart-sync' ? 'Daily sync' : action === 'sync-all' ? 'Sync all' : 'Company sync');
+        const result = (async () => {
+          if (needsCompanyWorkspace) {
+            const identity = await UI.ensureCurrentWorkspace({ notify: false, syncId: preflightId });
+            if (!identity || !identity.ok) {
+              UI.failSync(preflightId, new Error(identity && (identity.message || identity.workspaceError) || 'Company verification failed.'));
+              return identity;
+            }
+            UI.finishSync(preflightId, 'Current company verified. Starting the requested sync.');
+          }
+          if (UI.isSyncBusy()) {
+            UI.toast(`${UI.activeSyncLabel()} is already running. Wait for it to finish before starting another sync.`);
+            return { ok: false, message: 'Another sync is already running.' };
+          }
+          return handler();
+        })();
+        if (result && typeof result.catch === 'function') {
+          result.catch((error) => {
+            console.error('[Pythagoras Project - CIS] Unhandled sync action error.', error);
+            UI.toast(error && error.message ? error.message : String(error));
+          });
+        }
+      } catch (error) {
+        console.error('[Pythagoras Project - CIS] Sync action could not start.', error);
+        UI.toast(error && error.message ? error.message : String(error));
+      }
+      return true;
+    },
     syncProgressClass(id) {
       const job = UI.syncJob(id);
       if (!job) return '';
@@ -10535,64 +13591,222 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (!job) return '';
       return `--sync-progress:${Utils.clamp(Utils.int(job.progress, 0), 0, 100)}%`;
     },
+    friendlyEndpointLabel(name) {
+      const key = String(name || '').trim();
+      const labels = {
+        'key/info': 'API key',
+        'pp-api/license': 'Pythagoras licence',
+        'torn/companies': 'Torn company catalogue',
+        'company/profile': 'Company profile',
+        'company/detailed': 'Company details',
+        'company/employees': 'Employees',
+        'company/stock': 'Stock and services',
+        'company/news': 'Company news',
+        'company/applications': 'Recruitment applications',
+        'user/log:6283': 'Advertising budget history',
+        'user/log:6263,6265,6267': 'Staff history (training, wages and roles)'
+      };
+      if (labels[key]) return labels[key];
+      if (key.indexOf('user/log:') === 0) return `Torn activity log ${key.slice(9)}`;
+      return key.replace(/[\\/]+/g, ' / ').replace(/(^|\s)([a-z])/g, (all, lead, letter) => `${lead}${letter.toUpperCase()}`) || 'Endpoint';
+    },
+    friendlyEndpointStatus(name, status) {
+      const raw = String(status === undefined || status === null ? '' : status).trim();
+      if (!raw) return 'No result yet';
+      if (/^Cached\b/.test(raw)) return raw;
+      if (/^OK$/i.test(raw)) return 'Available';
+      if (/^OK\s*\((.*)\)$/i.test(raw)) {
+        let detail = raw.replace(/^OK\s*\((.*)\)$/i, '$1');
+        detail = detail
+          .replace(/stored changes?/gi, 'saved changes')
+          .replace(/stored rows?/gi, 'saved records')
+          .replace(/stored trains?/gi, 'saved training records')
+          .replace(/stored wage changes?/gi, 'saved wage changes')
+          .replace(/stored role changes?/gi, 'saved role changes')
+          .replace(/(\d+) fetched/gi, '$1 fetched this time')
+          .replace(/(\d+) page\(s\)/gi, (all, count) => `${count} page${count === '1' ? '' : 's'} checked`)
+          .replace(/,?\s*mode=incremental_latest_to_known/gi, '')
+          .replace(/,?\s*mode=first_full_backfill/gi, ' (initial history)')
+          .replace(/,?\s*mode=incremental_from_timestamp/gi, ' (since last check)')
+          .replace(/,\s*/g, ' · ')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+        detail = detail.replace(/\b\d{4,}\b/g, (value) => Number(value).toLocaleString());
+        return `Available · ${detail}`;
+      }
+      if (/^Failed:/i.test(raw)) return `Unavailable · ${raw.replace(/^Failed:\s*/i, '')}`;
+      if (/^OK\b/i.test(raw)) return `Available · ${raw.slice(2).replace(/^[:\s-]+/, '')}`;
+      return `Unavailable · ${raw}`;
+    },
+    friendlyEndpointSummary(endpointStatus) {
+      const entries = endpointStatus && typeof endpointStatus === 'object' ? Object.entries(endpointStatus) : [];
+      if (!entries.length) return '';
+      const rows = entries.map(([name, status]) => {
+        const ok = /^OK\b/i.test(String(status || ''));
+        const cached = /^Cached\b/.test(String(status || ''));
+        return `<li class="${cached ? 'mh-muted' : ok ? 'mh-success' : 'mh-warning'}"><strong>${Utils.esc(UI.friendlyEndpointLabel(name))}</strong> <span>${Utils.esc(UI.friendlyEndpointStatus(name, status))}</span></li>`;
+      }).join('');
+      return `<details class="mh-card"><summary>Last sync data</summary><p class="mh-muted">Cached records show saved data, not a new access check.</p><ul>${rows}</ul></details>`;
+    },
+    endpointStatusSnapshot() {
+      const state = UI.state || {};
+      const company = state.company || {};
+      const profile = company.profile || {};
+      const stock = company.stock || {};
+      const news = company.newsSync || {};
+      const budget = company.adBudgetLogSync || {};
+      const staff = company.staffLogSync || {};
+      const result = {};
+      if (state.settings && state.settings.keyInfo && state.settings.keyInfo.lastChecked) result['key/info'] = `Cached check · ${state.settings.keyInfo.lastChecked}`;
+      if (profile.lastSynced) result['company/profile'] = `Cached profile · ${profile.lastSynced}`;
+      if (profile.employeeWagesSyncedAt) result['company/employees'] = `Cached · ${(profile.employees || []).length} employees`;
+      if (stock.lastSynced) result['company/stock'] = `Cached · ${(stock.items || []).length} records`;
+      if (news.lastSynced) result['company/news'] = `Cached · ${(state.staff && state.staff.timeline || []).length.toLocaleString()} saved records`;
+      if (budget.lastSynced) result['user/log:6283'] = `Cached · ${(company.adBudgetChangeEvents || []).length} saved changes`;
+      if (staff.lastSynced) result['user/log:6263,6265,6267'] = `Cached latest page · ${staff.trainingRows || 0} training actions, ${staff.wageChanges || 0} wage changes, ${staff.roleChanges || 0} role changes`;
+      if (budget.lastError) result['user/log:6283'] = budget.lastSynced
+        ? `Cached with warning · ${(company.adBudgetChangeEvents || []).length} saved changes · Latest refresh failed: ${budget.lastError}`
+        : `Failed: ${budget.lastError}`;
+      if (staff.lastError) result['user/log:6263,6265,6267'] = staff.lastSynced
+        ? `Cached with warning · saved history retained · Latest refresh failed: ${staff.lastError}`
+        : `Failed: ${staff.lastError}`;
+      return result;
+    },
     syncConsoleHtml() {
       const rows = UI.syncLog.slice(-8);
-      if (!rows.length) return '<strong>Sync console</strong><p>No sync activity yet.</p>';
-      return `<strong>Sync console</strong>${rows.map((row) => `<p><time>${Utils.esc(row.time)}</time>${Utils.esc(row.message)}</p>`).join('')}`;
+      const active = UI.runningSyncJobs().map(({ job }) => job.label).filter(Boolean);
+      const status = active.length ? `<p class="mh-warning">Running: ${Utils.esc(active.join(', '))}</p>` : '';
+      const endpointSummary = UI.friendlyEndpointSummary(UI.endpointStatusSnapshot());
+      if (!rows.length) return `<strong>Sync console</strong>${status}${endpointSummary}<p>No sync activity yet.</p>`;
+      return `<strong>Sync console</strong>${status}${endpointSummary}${rows.map((row) => UI.syncLogRowHtml(row)).join('')}`;
     },
-    syncLogMessage(message) {
+    syncLogMessage(message, options) {
       const date = new Date();
       const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      UI.syncLog.push({ time, message: String(message || '') });
+      UI.syncLogSeq += 1;
+      const elapsedMs = Number(options && options.elapsedMs);
+      UI.syncLog.push({
+        seq: UI.syncLogSeq,
+        time,
+        message: String(message || ''),
+        elapsedMs: Number.isFinite(elapsedMs) && elapsedMs >= 0 ? elapsedMs : null
+      });
       UI.syncLog = UI.syncLog.slice(-24);
+      return UI.syncLogSeq;
+    },
+    setSyncLogElapsed(seq, elapsedMs) {
+      const row = UI.syncLog.find((item) => Utils.int(item && item.seq, 0) === Utils.int(seq, -1));
+      if (!row) return;
+      const value = Number(elapsedMs);
+      if (Number.isFinite(value) && value >= 0) row.elapsedMs = value;
+    },
+    completeRunningSyncStep(job, status, finishedAt) {
+      if (!job) return null;
+      job.steps = Array.isArray(job.steps) ? job.steps : [];
+      const step = job.steps[job.steps.length - 1];
+      if (!step || step.status !== 'running') return step || null;
+      const endedAt = Number.isFinite(Number(finishedAt)) ? Number(finishedAt) : Date.now();
+      step.status = status || 'done';
+      step.finishedAt = endedAt;
+      step.elapsedMs = Math.max(0, endedAt - Utils.int(step.startedAt, endedAt));
+      UI.setSyncLogElapsed(step.logSeq, step.elapsedMs);
+      return step;
     },
     updateSyncUi() {
+      UI.renderActivityToast();
       const root = UI.currentRoot && UI.currentRoot();
       if (!root) return;
       const consoleNode = root.querySelector('[data-sync-console]');
-      if (consoleNode) consoleNode.innerHTML = UI.syncConsoleHtml();
+      if (consoleNode) {
+        consoleNode.innerHTML = UI.syncConsoleHtml();
+        consoleNode.scrollTop = consoleNode.scrollHeight;
+      }
+      const anyRunning = UI.isSyncBusy();
       root.querySelectorAll('[data-sync-action]').forEach((button) => {
         const id = button.dataset.syncAction;
         const job = UI.syncJob(id);
         button.classList.remove('pp-sync-progress', 'is-warn', 'is-danger');
         button.style.removeProperty('--sync-progress');
-        if (!job) return;
-        UI.syncProgressClass(id).split(/\s+/).filter(Boolean).forEach((cls) => button.classList.add(cls));
-        button.style.setProperty('--sync-progress', `${Utils.clamp(Utils.int(job.progress, 0), 0, 100)}%`);
+        const historyUnavailable = button.dataset.syncHistory === '1' && !UI.canUseHistoricalBackfill();
+        button.disabled = UI.apiKeyMissing() || historyUnavailable || anyRunning;
+        button.setAttribute('aria-busy', job && job.status === 'running' ? 'true' : 'false');
+        if (job) {
+          UI.syncProgressClass(id).split(/\s+/).filter(Boolean).forEach((cls) => button.classList.add(cls));
+          button.style.setProperty('--sync-progress', `${Utils.clamp(Utils.int(job.progress, 0), 0, 100)}%`);
+        }
       });
     },
     beginSync(id, label) {
-      UI.syncJobs[id] = { label, progress: 2, status: 'running' };
-      UI.syncLogMessage(`${label}: starting.`);
+      UI.clearActivityTimer();
+      UI.activityState = null;
+      const activeActivity = UI.activitySyncId && UI.syncJobs[UI.activitySyncId];
+      if (!activeActivity || activeActivity.status !== 'running' || id === 'sync-all') UI.activitySyncId = id;
+      const startedAt = Date.now();
+      const firstStep = { label: 'Starting', status: 'running', startedAt };
+      UI.syncJobs[id] = {
+        label,
+        progress: 2,
+        status: 'running',
+        startedAt,
+        logStartSeq: UI.syncLogSeq + 1,
+        steps: [firstStep]
+      };
+      firstStep.logSeq = UI.syncLogMessage(`${label}: starting.`);
       UI.updateSyncUi();
     },
     syncStep(id, message, progress) {
-      const job = UI.syncJobs[id] || { label: id, progress: 0, status: 'running' };
-      job.progress = Utils.clamp(Utils.int(progress, job.progress || 0), 0, 100);
+      const job = UI.syncJobs[id] || { label: id, progress: 0, status: 'running', startedAt: Date.now(), steps: [] };
+      const now = Date.now();
+      job.progress = Math.max(job.progress || 0, Utils.clamp(Utils.int(progress, job.progress || 0), 0, 100));
       job.status = 'running';
+      job.steps = Array.isArray(job.steps) ? job.steps : [];
+      UI.completeRunningSyncStep(job, 'done', now);
+      if (message) {
+        const step = { label: String(message), status: 'running', startedAt: now };
+        step.logSeq = UI.syncLogMessage(`${job.label}: ${message}`);
+        job.steps.push(step);
+      }
+      job.steps = job.steps.slice(-12);
       UI.syncJobs[id] = job;
-      if (message) UI.syncLogMessage(`${job.label}: ${message}`);
       UI.updateSyncUi();
     },
     reportRowsForApi(rows) {
       const byDate = new Map();
       const costsByDate = new Map(UI.operatingCostHistoryForApi().map((row) => [row.date, row]));
+      const sourceIdsByDate = new Map();
+      (((UI.state || {}).staff || {}).timeline || []).forEach((event) => {
+        if (!event || !Store.isDailyReportLike(event)) return;
+        const date = Utils.dateInput(event.reportDate || event.report_date || event.date) || Utils.dayKey(event.timestamp);
+        const sourceEventId = Store.reportSourceEventId(event);
+        if (date && sourceEventId) sourceIdsByDate.set(date, sourceEventId);
+      });
       (rows || []).forEach((row) => {
         const reportDate = Utils.dateInput(row.reportDate || row.date) || Utils.dayKey(row.timestamp);
         const customers = Utils.int(row.customers, 0);
         const income = Utils.int(row.income || row.grossIncome, 0);
         if (!reportDate || (!customers && !income)) return;
+        const hasCosts = costsByDate.has(reportDate);
         const costs = costsByDate.get(reportDate) || {};
-        byDate.set(reportDate, {
+        const sourceEventId = Store.reportSourceEventId(row) || sourceIdsByDate.get(reportDate) || '';
+        const output = {
           reportDate,
           timestamp: Utils.int(row.timestamp, 0) || Utils.dateTimestamp(reportDate),
           customers,
           income,
-          wages: costs.wagesKnown ? Utils.num(costs.wages, 0) : undefined,
-          wageTotal: costs.wagesKnown ? Utils.num(costs.wages, 0) : undefined,
-          adBudget: costs.adBudgetKnown ? Utils.num(costs.adBudget, 0) : undefined,
-          advertisingBudget: costs.adBudgetKnown ? Utils.num(costs.adBudget, 0) : undefined
-        });
+          sourceEventId: sourceEventId || undefined
+        };
+        if (hasCosts) {
+          output.wages = costs.wagesKnown ? Utils.num(costs.wages, 0) : undefined;
+          output.wageTotal = costs.wagesKnown ? Utils.num(costs.wages, 0) : undefined;
+          output.wagesKnown = costs.wagesKnown === true;
+          output.wagesInvalidated = costs.wagesInvalidated === true;
+          output.wageEvidenceVersion = Utils.int(costs.wageEvidenceVersion, 0);
+          output.adBudget = costs.adBudgetKnown ? Utils.num(costs.adBudget, 0) : undefined;
+          output.advertisingBudget = costs.adBudgetKnown ? Utils.num(costs.adBudget, 0) : undefined;
+          output.adBudgetKnown = costs.adBudgetKnown === true;
+          output.observedAt = costs.observedAt || undefined;
+        }
+        byDate.set(reportDate, output);
       });
       return Array.from(byDate.values()).sort((a, b) => String(b.reportDate).localeCompare(String(a.reportDate)));
     },
@@ -10606,7 +13820,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           reportDate: Utils.dayKey(event.timestamp),
           timestamp: event.timestamp,
           customers: values.customers,
-          income: values.income
+          income: values.income,
+          sourceEventId: Store.reportSourceEventId(event) || undefined
         });
       });
       return UI.reportRowsForApi(rows);
@@ -10634,10 +13849,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           cost: Utils.num(item.cost, 0),
           rrp: Utils.num(item.rrp, 0),
           price: Utils.num(item.price, 0),
-          inStock: Utils.num(item.inStock || item.in_stock, 0),
-          onOrder: Utils.num(item.onOrder || item.on_order, 0),
-          soldAmount: Utils.num(item.soldAmount || item.sold_amount, 0),
-          soldWorth: Utils.num(item.soldWorth || item.sold_worth, 0)
+          inStock: Utils.num(item.inStock ?? item.in_stock, 0),
+          onOrder: Utils.num(item.onOrder ?? item.on_order, 0),
+          soldAmount: Utils.num(item.soldAmount ?? item.sold_amount, 0),
+          soldWorth: Utils.num(item.soldWorth ?? item.sold_worth, 0)
         };
       });
       return stock;
@@ -10707,18 +13922,20 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     employeeDailyHistoryForApi(people, observedAt) {
       const at = String(observedAt || Utils.nowIso());
       if (Utils.tctCalculationInProgress(at)) return [];
-      // Name the 24-hour company period by its next 18:00 TCT closing date.
-      const date = Utils.tctCompanyDayKey(at);
+      // Before 18:10 TCT the visible employee values still belong to the
+      // company day that began at 18:10 on the previous calendar date.
+      const date = Utils.tctWorkingDayKey(at);
       return Company.dedupePeople(people || []).map((person) => {
         const userId = String(person && (person.id || person.userId || person.playerId) || '').trim();
-        const effectiveness = person && person.effectiveness && typeof person.effectiveness === 'object' ? person.effectiveness : {};
-        const details = effectiveness.details && typeof effectiveness.details === 'object' ? effectiveness.details : {};
+        const effectiveness = Company.effectiveness(person || {});
+        const details = effectiveness.details || {};
         if (!/^\d+$/.test(userId) || !Object.keys(details).length) return null;
         return {
           date,
           historyDate: date,
           userId,
           username: person.name || person.playerName || userId,
+          position: String(person.role || person.position || person.currentRole || '').trim(),
           observedAt: at,
           efficiency: Utils.num(effectiveness.total, null),
           workingStats: Utils.num(details.working_stats, null),
@@ -10731,7 +13948,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           addiction: Utils.num(details.addiction, null),
           inactivity: Utils.num(details.inactivity, null),
           wage: person.wageFromApi ? Utils.num(person.wage, 0) : null,
-          periodLabel: 'next-closing-date',
+          periodLabel: 'working-day-start-date',
           source: 'torn-company-employees'
         };
       }).filter(Boolean);
@@ -10810,9 +14027,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
     async uploadSettingsCloudSave() {
       if (!Store.canUseCloudWorkspace(UI.state)) return;
+      if (UI.isSyncBusy()) return;
       try {
-        const result = await Store.cisCompanyApi(UI.state, '/sync/business', UI.businessPayloadForApi(), 30000);
+        const delta = await Store.uploadDelta(UI.state, { path: '/sync/business', payload: UI.businessPayloadForApi() });
+        if (delta.empty) return;
+        const result = await Store.cisCompanyApi(UI.state, '/sync/business', delta.payload, 30000);
         if (!result || !result.ok) throw new Error(result && result.reason || 'Settings cloud sync failed.');
+        delta.updates.forEach(([key, signature]) => { Store.syncTransfer(UI.state).acknowledged[key] = signature; });
+        Store.updateSyncCache(UI.state, 'business');
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] Settings cloud sync failed.', error);
         UI.toast(`Settings saved locally; cloud sync failed: ${error && error.message ? error.message : error}`);
@@ -10830,27 +14052,39 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       clearTimeout(UI.ledgerCloudTimer);
       UI.ledgerCloudTimer = setTimeout(() => UI.uploadLedgerCloudSave(), delay == null ? 900 : delay);
     },
-    async uploadLedgerCloudSave() {
+    async uploadLedgerCloudSave(options) {
       if (!Store.canUseCloudWorkspace(UI.state)) return;
+      const opts = options || {};
       try {
+        if (opts.syncId) UI.syncStep(opts.syncId, 'Checking training-order upload changes.', 83);
         Ledger.prepare(UI.state);
         const orders = UI.state.ledger || [];
+        const transfer = Store.syncTransfer(UI.state);
+        const signature = await Store.contentDigest(orders);
+        if (transfer.acknowledged.ledger === signature) { UI.clearLedgerPending(); return { ok: true, unchanged: true }; }
+        if (opts.syncId) UI.syncStep(opts.syncId, 'Uploading training orders to Pythagoras API.', 83);
         const result = await Store.cisCompanyApi(UI.state, '/training-orders', { orders, replace: true }, 45000);
         if (!result || !result.ok) throw new Error(result && result.reason || 'Training orders cloud sync failed.');
+        transfer.acknowledged.ledger = signature;
         UI.clearLedgerPending();
+        return result;
       } catch (error) {
         console.warn('[Pythagoras Project - CIS] Training orders cloud sync failed.', error);
+        if (opts.strict) throw error;
         UI.toast(`Training orders saved locally; cloud sync failed: ${error && error.message ? error.message : error}`);
+        return { ok: false, reason: error && error.message || 'Training orders cloud sync failed.' };
       }
     },
     scheduleWorkspaceMirrorSave(reason, delay) {
       if (!Store.canUseCloudWorkspace(UI.state)) return;
       UI.workspaceMirrorReason = reason || UI.workspaceMirrorReason || 'autosave';
       clearTimeout(UI.workspaceMirrorTimer);
+      if (UI.isSyncBusy()) return;
       UI.workspaceMirrorTimer = setTimeout(() => UI.uploadWorkspaceMirrorSave(), delay == null ? 1800 : delay);
     },
     async uploadWorkspaceMirrorSave() {
       if (!Store.canUseCloudWorkspace(UI.state)) return;
+      if (UI.isSyncBusy()) return;
       if (UI.workspaceMirrorInFlight) {
         UI.scheduleWorkspaceMirrorSave(UI.workspaceMirrorReason || 'autosave', 1500);
         return;
@@ -10864,8 +14098,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.workspaceMirrorInFlight = false;
       }
     },
-    businessPayloadForApi() {
-      UI.captureOperatingCostHistory('business-sync');
+    businessPayloadForApi(options) {
+      if (!(options && options.costsAlreadyCaptured)) UI.captureOperatingCostHistory('business-sync');
       const profile = UI.state.company.profile || {};
       const detailed = UI.state.company.detailed || {};
       const sanitized = Store.cloudState(UI.state);
@@ -10904,7 +14138,15 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       const parts = payloads || UI.defaultSyncPayload(id);
       const requests = [];
-      if (parts.business) requests.push({ label: 'business profile', path: '/sync/business', payload: UI.businessPayloadForApi(), timeout: 30000 });
+      const carriesReportRows = Array.isArray(parts.reports) && parts.reports.length > 0;
+      if (parts.business) {
+        const businessPayload = UI.businessPayloadForApi({ costsAlreadyCaptured: carriesReportRows });
+        // When this sync also carries report deltas, those rows are the single
+        // source for operating-cost updates. Avoid sending the full history in
+        // the business request and then sending it again as report batches.
+        if (carriesReportRows) businessPayload.operatingCostHistory = [];
+        requests.push({ label: 'business profile', path: '/sync/business', payload: businessPayload, timeout: 30000 });
+      }
       if (parts.staff) {
         const staffPayload = parts.staff === true ? UI.staffPayloadForApi() : parts.staff;
         if ((staffPayload.members || []).length || (staffPayload.snapshots || []).length) requests.push({ label: 'staff', path: '/sync/staff', payload: staffPayload, timeout: 30000 });
@@ -10920,11 +14162,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           requests.push({ label: `events ${start + 1}-${start + chunk.length}`, path: '/sync/events', payload: { events: chunk }, timeout: 30000 });
         }
       }
-      if (parts.reports) {
-        const reports = UI.reportRowsForApi(parts.reports);
+      if (carriesReportRows) {
+        const preparedReports = UI.reportRowsForApi(parts.reports);
+        const reports = Store.changedServerReportRows(preparedReports);
+        const unchanged = preparedReports.length - reports.length;
+        UI.syncStep(id, `Report history: ${preparedReports.length.toLocaleString()} stored dates checked; ${unchanged.toLocaleString()} already match the Pythagoras API; ${reports.length.toLocaleString()} new or corrected.`, 84);
         for (let start = 0; start < reports.length; start += 500) {
           const chunk = reports.slice(start, start + 500);
-          requests.push({ label: `daily reports ${start + 1}-${start + chunk.length}`, path: '/sync/reports', payload: { reports: chunk }, timeout: 30000 });
+          requests.push({ label: `daily reports ${start + 1}-${start + chunk.length}`, path: '/sync/reports', payload: { reports: chunk }, timeout: 30000, reportRows: chunk });
         }
       }
       if (parts.orders) {
@@ -10941,55 +14186,90 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const summary = {};
       for (let index = 0; index < requests.length; index += 1) {
         const request = requests[index];
+        const delta = await Store.uploadDelta(UI.state, request);
+        if (delta.empty) continue;
         const progress = Math.min(97, Math.max(job.progress || 0, 84) + Math.round((index / requests.length) * 12));
         UI.syncStep(id, `uploading ${request.label} to Pythagoras API.`, progress);
-        const result = await Store.cisCompanyApi(UI.state, request.path, request.payload, request.timeout);
+        const result = await Store.cisCompanyApi(UI.state, request.path, delta.payload, request.timeout);
         if (!result || !result.ok) throw new Error(result && result.reason || `${request.label} upload failed.`);
+        if (request.reportRows) {
+          const accepted = result.reports || request.reportRows;
+          Store.markServerReportRows(accepted);
+          const transfer = Store.syncTransfer(UI.state);
+          const reports = new Map((transfer.reports || []).map((row) => [Utils.dateInput(row.reportDate || row.report_date || row.date), row]));
+          accepted.forEach((row) => reports.set(Utils.dateInput(row.reportDate || row.report_date || row.date), row));
+          transfer.reports = Array.from(reports.values());
+        }
+        delta.updates.forEach(([key, signature]) => { Store.syncTransfer(UI.state).acknowledged[key] = signature; });
         summary[request.label] = result.saved || result.summary || true;
       }
+      await Store.saveVerifiedSessionIdentity(UI.state);
+      Store.updateSyncCache(UI.state, 'business');
       UI.syncStep(id, 'Pythagoras API accepted the parsed data.', 98);
       return summary;
     },
-    finishSync(id, message) {
-      const job = UI.syncJobs[id] || { label: id, progress: 100, status: 'done' };
+    finishSync(id, message, options) {
+      const warning = !!(options && options.warning);
+      const job = UI.syncJobs[id] || { label: id, progress: 100, status: 'done', steps: [] };
+      const finishedAt = Date.now();
       job.progress = 100;
-      job.status = 'done';
+      job.status = warning ? 'warning' : 'done';
+      job.finishedAt = finishedAt;
+      job.steps = Array.isArray(job.steps) ? job.steps : [];
+      UI.completeRunningSyncStep(job, 'done', finishedAt);
+      const totalMs = job.startedAt ? Math.max(0, job.finishedAt - job.startedAt) : 0;
+      job.steps.push({ label: message || 'Complete', status: 'done', startedAt: job.startedAt || finishedAt, finishedAt, elapsedMs: totalMs });
+      job.steps = job.steps.slice(-12);
       UI.syncJobs[id] = job;
-      UI.syncLogMessage(`${job.label}: ${message || 'complete.'}`);
+      UI.syncLogMessage(`${job.label}: ${message || 'complete.'}`, { elapsedMs: totalMs });
       UI.updateSyncUi();
-      setTimeout(() => {
-        if (UI.syncJobs[id] && UI.syncJobs[id].status === 'done') {
-          delete UI.syncJobs[id];
-          UI.updateSyncUi();
-        }
-      }, 2500);
+      const keepVisible = UI.activitySyncId === id ? 4800 : 2500;
+      if (id !== 'verify-workspace') UI.scheduleWorkspaceMirrorSave('sync-complete', 1000);
+      if (UI.activitySyncId === id) UI.scheduleActivityDismiss({ kind: 'sync', id, statuses: ['done', 'warning'] }, keepVisible);
+      else setTimeout(() => {
+        if (UI.syncJobs[id] && ['done', 'warning'].includes(UI.syncJobs[id].status)) delete UI.syncJobs[id];
+      }, keepVisible);
     },
     failSync(id, error) {
-      const job = UI.syncJobs[id] || { label: id, progress: 100, status: 'error' };
+      const job = UI.syncJobs[id] || { label: id, progress: 100, status: 'error', steps: [] };
+      const finishedAt = Date.now();
       job.progress = 100;
       job.status = 'error';
+      job.finishedAt = finishedAt;
+      job.steps = Array.isArray(job.steps) ? job.steps : [];
+      UI.completeRunningSyncStep(job, 'error', finishedAt);
+      const totalMs = job.startedAt ? Math.max(0, job.finishedAt - job.startedAt) : 0;
+      job.steps.push({ label: error && error.message ? error.message : String(error || 'Sync failed'), status: 'error', startedAt: job.startedAt || finishedAt, finishedAt, elapsedMs: totalMs });
+      job.steps = job.steps.slice(-12);
       UI.syncJobs[id] = job;
-      UI.syncLogMessage(`${job.label}: failed - ${error && error.message ? error.message : error}`);
+      UI.syncLogMessage(`${job.label}: failed - ${error && error.message ? error.message : error}`, { elapsedMs: totalMs });
       UI.updateSyncUi();
+      if (id !== 'verify-workspace') UI.scheduleSettingsCloudSave(1000);
+      const keepVisible = UI.activitySyncId === id ? 9000 : 3000;
+      if (UI.activitySyncId === id) UI.scheduleActivityDismiss({ kind: 'sync', id, statuses: ['error'] }, keepVisible);
+      else setTimeout(() => {
+        if (UI.syncJobs[id] && UI.syncJobs[id].status === 'error') delete UI.syncJobs[id];
+      }, keepVisible);
     },
     syncControlPanel() {
-      const disabled = UI.apiKeyMissing() ? ' disabled' : '';
+      const disabled = UI.apiKeyMissing() || UI.isSyncBusy() ? ' disabled' : '';
       const backfillDisabled = disabled || (!UI.canUseHistoricalBackfill() ? ' disabled' : '');
       const backfillTitle = UI.canUseHistoricalBackfill() ? 'Fetch older company news within your entitlement window' : UI.historyWindowMessage();
       return `<div class="pp-sync-center" data-tour="sync-center">
         <div class="pp-sync-groups">
         <div class="pp-sync-group">
           <span class="pp-sync-group-title">Daily sync</span>
-          <button class="pp-btn is-primary ${UI.syncProgressClass('smart-sync')}" style="${UI.syncProgressStyle('smart-sync')}" type="button" data-action="smart-sync" data-sync-action="smart-sync"${disabled}>Smart sync</button>
-          <button class="${UI.syncButtonClass('business', true)} ${UI.syncProgressClass('business')}" style="${UI.syncProgressStyle('business')}" type="button" data-action="sync-business" data-sync-action="business" data-tour="sync-business"${disabled}>Sync business</button>
-          <button class="${UI.syncButtonClass('news', false)} ${UI.syncProgressClass('news')}" style="${UI.syncProgressStyle('news')}" type="button" data-action="sync-news" data-sync-action="news" data-tour="sync-news"${disabled}>Sync latest news</button>
-          <button class="${UI.syncButtonClass('employees', false)} ${UI.syncProgressClass('employees')}" style="${UI.syncProgressStyle('employees')}" type="button" data-action="sync-employees" data-sync-action="employees" data-tour="sync-employees"${disabled}>Sync employees</button>
-          <button class="${UI.syncButtonClass('stock', false)} ${UI.syncProgressClass('stock')}" style="${UI.syncProgressStyle('stock')}" type="button" data-action="sync-stock" data-sync-action="stock" data-tour="sync-stock"${disabled}>Sync services sold</button>
-          <button class="pp-btn ${UI.syncProgressClass('training-log')}" style="${UI.syncProgressStyle('training-log')}" type="button" data-action="sync-training-log" data-sync-action="training-log" data-tour="sync-training-log"${disabled}>Sync training log</button>
+          <span class="pp-note mh-muted">Checks new company activity, exact training, wage, role, hire, advertising, and restocking logs, then uploads the completed daily state.</span>
+          <button class="pp-btn is-primary ${UI.syncProgressClass('smart-sync')}" style="${UI.syncProgressStyle('smart-sync')}" type="button" data-action="smart-sync" data-sync-action="smart-sync"${disabled}>Daily sync</button>
+        </div>
+        <div class="pp-sync-group" data-tour="sync-all">
+          <span class="pp-sync-group-title">Full rebuild</span>
+          <span class="pp-note mh-muted">Refreshes business, current employees, stock, latest news, exact training actions, wages, roles, advertising changes, and restocking costs.</span>
+          <button class="pp-btn ${UI.syncProgressClass('sync-all')}" style="${UI.syncProgressStyle('sync-all')}" type="button" data-action="sync-all" data-sync-action="sync-all"${disabled}>Sync all</button>
         </div>
         <div class="pp-sync-group">
           <span class="pp-sync-group-title">History tools</span>
-          <button class="pp-btn ${UI.syncProgressClass('news-backfill')}" style="${UI.syncProgressStyle('news-backfill')}" type="button" data-action="sync-news-backfill" data-sync-action="news-backfill" data-tour="sync-older-news" title="${Utils.esc(backfillTitle)}"${backfillDisabled}>Fetch older news</button>
+          <button class="pp-btn ${UI.syncProgressClass('news-backfill')}" style="${UI.syncProgressStyle('news-backfill')}" type="button" data-action="sync-news-backfill" data-sync-action="news-backfill" data-sync-history="1" data-tour="sync-older-news" title="${Utils.esc(backfillTitle)}"${backfillDisabled}>Fetch older news</button>
           <button class="pp-btn ${UI.syncProgressClass('past-staff')}" style="${UI.syncProgressStyle('past-staff')}" type="button" data-action="sync-past-staff" data-sync-action="past-staff" data-tour="sync-past-staff"${disabled}>Sync past staff</button>
         </div>
         <div class="pp-sync-group">
@@ -10998,7 +14278,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           ${UI.apiKeyMissing() ? '<span class="pp-note bad">Add an API key first.</span>' : ''}
         </div>
         </div>
-        <div class="pp-sync-console" data-sync-console>${UI.syncConsoleHtml()}</div>
+        <div class="pp-sync-console" data-sync-console role="status" aria-live="polite" aria-atomic="false">${UI.syncConsoleHtml()}</div>
       </div>`;
     },
     companyTypeSelect() {
@@ -11041,6 +14321,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const current = Utils.clamp(Utils.int(settings.maxPaidTrainsPerDay, maxCap), 0, maxCap);
       const options = Array.from({ length: maxCap + 1 }, (_, index) => maxCap - index);
       return `<select class="pp-select pp-select-fit" name="maxPaidTrainsPerDay">${options.map((value) => `<option value="${value}" ${current === value ? 'selected' : ''}>${value}</option>`).join('')}</select>`;
+    },
+    paidAllocationSelect(settings) {
+      const current = Planner.paidAllocationMode(settings);
+      return `<select class="pp-select" name="paidTrainAllocation">${Planner.paidAllocationOptions(settings).map((option) => `<option value="${Utils.esc(option.value)}" ${current === option.value ? 'selected' : ''}>${Utils.esc(option.label)}</option>`).join('')}</select>`;
     },
     percentBar(value) {
       const percent = Utils.clamp(Utils.percent(value, 0), 0, 100);
@@ -11230,7 +14514,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     stockStorageLabel(detailed) {
       const stockUsed = (UI.state.company.stock.items || []).reduce((sum, item) => sum + Utils.num(item.inStock, 0), 0);
       const capacity = Utils.num(detailed.storageSpace, 0);
-      const stockText = capacity || stockUsed ? ` (${stockUsed.toLocaleString()} / ${capacity.toLocaleString()} slots)` : '';
+      const stockText = capacity || stockUsed ? ` (${Utils.formatNumber(stockUsed)} / ${Utils.formatNumber(capacity)} slots)` : '';
       return `${Utils.esc(detailed.storageSize || 'Not detected')}${stockText}`;
     },
     companyAgeLine(profile) {
@@ -11364,13 +14648,13 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         }
       }, 'name', 'asc');
       return `<section class="pp-panel" data-tour="stock-management">
-        <div class="pp-head"><div><h3>Stock management</h3><p>Use the warehouse cap from Business Profile, then balance restock quantities by sales demand.</p></div><div class="pp-row-actions"><button class="pp-btn" type="button" data-action="suggest-stock-order">Suggest restock</button><button class="pp-btn" type="button" data-action="apply-stock-order">Apply in Torn</button></div></div>
+        <div class="pp-head"><div><h3>Stock management</h3><p>Use the warehouse cap from Business Profile, then balance restock quantities by sales demand.</p></div><div class="pp-row-actions">${UI.restockSyncControls()}<button class="pp-btn" type="button" data-action="suggest-stock-order">Suggest restock</button><button class="pp-btn" type="button" data-action="apply-stock-order">Apply in Torn</button></div></div>
         <div class="pp-content">
           <div class="pp-statline pp-stock-summary">
-            ${UI.stat('Storage now', `${plan.currentStorage.toLocaleString()} / ${plan.capacity.toLocaleString() || '0'}`)}
-            ${UI.stat('Pending orders', plan.pendingStorage.toLocaleString())}
-            ${UI.stat('Suggested order', plan.orderQuantity.toLocaleString())}
-            ${UI.stat('Projected storage', `${plan.projectedStorage.toLocaleString()} / ${plan.capacity.toLocaleString() || '0'}`)}
+            ${UI.stat('Storage now', `${Utils.formatNumber(plan.currentStorage)} / ${Utils.formatNumber(plan.capacity)}`)}
+            ${UI.stat('Pending orders', Utils.formatNumber(plan.pendingStorage))}
+            ${UI.stat('Suggested order', Utils.formatNumber(plan.orderQuantity))}
+            ${UI.stat('Projected storage', `${Utils.formatNumber(plan.projectedStorage)} / ${Utils.formatNumber(plan.capacity)}`)}
             ${UI.stat('Order cost', Utils.money(plan.orderCost))}
           </div>
           <p class="pp-note">Services sold is the latest Torn stock snapshot. Torn does not specify whether sold quantity is daily, weekly, monthly, or lifetime.</p>
@@ -11383,9 +14667,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
                 <td>${Utils.money(item.cost)}</td>
                 <td>${Utils.money(item.rrp)}</td>
                 <td>${Utils.money(item.price)}</td>
-                <td>${Utils.esc(item.inStock.toLocaleString())}</td>
-                <td>${Utils.esc(item.onOrder.toLocaleString())}</td>
-                <td>${Utils.esc(item.soldAmount)}</td>
+                <td>${Utils.formatNumber(item.inStock)}</td>
+                <td>${Utils.formatNumber(item.onOrder)}</td>
+                <td>${Utils.formatNumber(item.soldAmount)}</td>
                 <td>${Utils.money(item.soldWorth)}</td>
                 <td>
                   ${Company.isRestockableStock(item) ? `<label><input type="checkbox" data-stock-field="needsStock" ${item.needsStock ? 'checked' : ''}> Need Restock?</label>` : '<span class="pp-stock-na">&mdash;</span>'}
@@ -11441,7 +14725,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           <div class="pp-empty">
             <strong>Pythagoras Project - CIS ${Utils.esc(APP.version)}</strong><br>
             Credits: Built for Torn company directors who want a local, compliant company intelligence tool.<br>
-            Supporter notes: Track in-game supporter shout-outs and Torn-dollar/item contributions here as the project grows.
+            Thank you to everyone who has supported CIS with a paid license.
           </div>
         </div>
       </section>
@@ -11450,6 +14734,135 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         <div class="pp-content">
           <div class="pp-changelog">
             <details open>
+              <summary>v3.4.3 - Pre-flight training positions and grouped queues</summary>
+              <ul><li>Training day cards group paid trains by their exact ledger order before the queue is locked, matching the succession used for execution.</li><li>Locking a queue checks every paid recipient&apos;s first required position before train 1 and keeps + disabled until the live Torn positions are confirmed.</li><li>Requested-position changes are prepared before training, retained for one queue-end restoration pass, and still rechecked immediately before every individual train.</li><li>The yellow position safety window floats independently instead of expanding the first calendar column.</li></ul>
+            </details>
+            <details>
+              <summary>v3.4.2 - Bounded background requests and training-history work</summary>
+              <ul><li>Userscript-manager requests have an independent deadline and handle both promise and callback completion.</li><li>Payment-history preparation runs in message-task batches and reuses unchanged parsed events within the session.</li><li>Separates payment parsing, history reconciliation, planner preparation and ledger uploading in sync progress, and reports ledger upload failures as warnings.</li></ul>
+              <ul><li>Historical trains retain their source position or recover it from matching Torn company news instead of inheriting today's staff role. Existing saved exact rows are repaired without changing counts or timestamps.</li></ul>
+            </details>
+            <details>
+              <summary>v3.4.1 - Incremental sync and daily staff retention</summary>
+              <ul><li>Checks a small server revision before downloading the saved workspace and skips unchanged acknowledged uploads.</li><li>Saves one latest staff snapshot per employee and company date while preserving daily Employee Efficiency history.</li><li>Round-trips report wage evidence correctly, avoids repeated history calculations, and defers workspace autosaves until sync completes.</li></ul>
+            </details>
+            <details>
+              <summary>v3.4.0 - Background sync and visible verification</summary>
+              <ul><li>Startup history processing and sync request pacing continue in background tabs without chained page-timer delays.</li><li>Sync progress appears immediately and includes Torn identity verification and workspace loading.</li><li>Up to date is clickable and requests a fresh GreasyFork check. Browser-fetch requests have a bounded timeout.</li></ul>
+            </details>
+            <details>
+              <summary>v3.3.9 - Accurate daily train availability</summary>
+              <ul><li>Daily sync now refreshes the live company profile, employees, and stock every time instead of trusting a 24-hour freshness flag for values that reset each company day.</li><li>The refreshed Torn train count rebuilds today&apos;s planner and active training queue in the same sync, so a cached zero cannot leave the current day blank after 18:10 TCT.</li><li>Business Profile and Available train slots now publish the same current train availability in the consolidated Pythagoras API snapshot.</li></ul>
+            </details>
+            <details>
+              <summary>v3.3.8 - Reliable training queues</summary>
+              <ul><li>Paid multi-train blocks reopen the requested-position prompt if Torn returns an employee to the original position between trains.</li><li>Temporary position changes are collected locally and restored together only after the full queue finishes.</li><li>Training progress refreshes only its own controls, and Build from today recovers a calendar whose saved start date is stale.</li></ul>
+            </details>
+            <details>
+              <summary>v3.3.7 - Merit-aware sponsored training</summary>
+              <ul><li>Sponsored and free trains can reuse the enabled notification thresholds or evaluate each employee dynamically using Merits + Addiction + Inactivity.</li><li>The planner explains eligible, blocked, and three-day-held candidates and keeps the ninth sponsored slot after eight paid trains when somebody qualifies.</li><li>Paid ledger slots keep each order&apos;s requested position and remain independent from sponsored-risk filtering without bypassing the new-hire hold.</li></ul>
+            </details>
+            <details>
+              <summary>v3.3.2 - Fair bought-train allocation</summary>
+              <ul><li>Training setup now offers FIFO, equal Split, and every oldest/next-buyer combination for the daily paid cap.</li><li>Split assigns four bought trains to each of two buyers when eight paid trains are available, treating multiple open orders from the same player as one buyer.</li><li>Any remaining daily capacity stays in sponsored/free rotation, and unused buyer quota safely falls through to the next paid order.</li></ul>
+            </details>
+            <details>
+              <summary>v3.3.1 - Complete daily history before upload</summary>
+              <ul><li>Daily sync now checks exact training, wage-change, role-change, and hire history alongside news, advertising, and restocking activity.</li><li>All Torn data is collected before one consolidated Pythagoras API upload, preventing new restock or staff-history data from waiting for a later sync.</li><li>Manual Business, Employees, Stock, and Staff history actions continue to sync independently without nested activity panels during Daily sync.</li></ul>
+            </details>
+            <details>
+              <summary>v3.3.0 - Reliable staff-history pagination</summary>
+              <ul><li>Hire and wage-history pagination now carries Torn&apos;s response-metadata nanostamp into the next request when needed.</li><li>Endpoint, account, log-selection, cursor, and repeated-link safeguards continue to protect stored history.</li><li>The Sync all card removes the gap before its console and labels the real Torn logs: 6242 hire, 6263 training, 6265 wage change, and 6267 role change.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.9 - Clear EE details and readable employee graphs</summary>
+              <ul><li>Staff efficiency totals recover their matching stored breakdown and always provide a hover or keyboard-focus explanation.</li><li>Single-employee Efficiency history shows the exact raw contribution above every graph point, with spacing for close values.</li><li>Each coloured legend tag can hide or restore its line, and the choice persists so crowded graphs can be simplified.</li><li>The selected-employee view replaces irrelevant disabled controls with clearer component guidance explaining positive and negative contributions.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.8 - Clearer staff insights and update status</summary>
+              <ul><li>Staff efficiency values once again show the complete effectiveness breakdown on hover or keyboard focus.</li><li>Employee Efficiency history uses previous-day comparisons again and shows each employee&apos;s role beside their name.</li><li>A persistent status beside PRV reports whether CIS is up to date and offers one-click updating when GreasyFork has a newer release.</li><li>Player cards show unused paid-training credit, panel editing is removed, and receipts open correctly from the pop-out dashboard.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.7 - Ready-to-send training receipts</summary>
+              <ul><li>Receipt opens Torn Mail with the recipient, subject, and full HTML body filled automatically.</li><li>The receipt stays copied to the clipboard as a fallback if browser mail filling is unavailable.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.6 - Explicit training instructions</summary>
+              <ul><li>Automatic payment imports honor an explicit train count after any accepted singular or plural trigger, so <strong>!train 10</strong> stays 10 even when the discounted payment alone would estimate 9.</li><li>Payment comments are retained and shown with Primary and Secondary stat columns.</li><li>Instructions such as <strong>!train 10 Int &amp; End</strong> set both stats, while <strong>!train 10 Trainer</strong> records the requested position and derives its role stats.</li><li>Manual Add order entries can store the same comment, stat, and position details, and cloud reloads preserve them.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.3 - Independent training batches</summary>
+              <ul><li>Exact training actions are consumed chronologically and only by orders that existed when those actions occurred.</li><li>Stale synchronized usage is rebuilt for event-backed orders, so Racehorce&apos;s first 10 trains no longer appear in the later 21-train batch.</li><li>Later actions still fill the second batch normally, producing independent 10 and 21 totals.</li><li>Manual orders without Torn payment event IDs keep their manually entered usage.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.2 - Live CIS activity</summary>
+              <ul><li>The blank startup rectangle is replaced by a compact bottom-right activity card above Torn&apos;s icon bar.</li><li>Startup shows real checked milestones for saved identity, Torn contact, authentication, company workspace, saved history, and dashboard rendering.</li><li><strong>Sync all</strong> now mirrors its real progress and scrolling Sync console in the activity card.</li><li>A freshly checked key-access result and timestamp now survive the company cloud-workspace load.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.1 - Event-backed training orders</summary>
+              <ul><li>Imported payments now use Torn&apos;s real event ID as their hidden identity, including after cloud save and reload.</li><li>History sync keeps the original order row, removes surplus copies, and preserves separate same-day payments when Torn provides different event IDs.</li><li>Manual additions remain separate and are never removed for lacking a Torn event ID.</li><li>Event IDs and order origins remain internal and are never displayed in Training Orders or completed-history rows.</li></ul>
+            </details>
+            <details>
+              <summary>v3.2.0 - Organized training-order history</summary>
+              <ul><li>Training Orders is split into <strong>Orders</strong>, <strong>Add order</strong>, and <strong>Done orders</strong> so running work stays separate from manual entry and completed history.</li><li>Order history follows every validated Torn pagination cursor for payment log 4810 and exact training-action log 6263.</li><li>Historical <strong>Traine</strong> and <strong>Tains</strong> references are recognized as bounded message-only variants; blank-message transfers remain manual.</li><li>Editing, completing, or deleting an order updates only affected rows instead of redrawing the entire page.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.10 - Training ledger reconciliation</summary>
+              <ul><li>Company news such as <strong>Racehorce received 10 trains by the director</strong> is now classified as training with the correct employee, position, and exact count.</li><li>Import from log reclassifies stored training history and reconciles given trains immediately, including when the matching payment was already imported and is skipped as a duplicate.</li><li>Added regression coverage for new orders and repair of existing ledger orders.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.9 - Reliable launcher, training, and daily records</summary>
+              <ul><li>The minimized footer launcher now repairs itself after Torn redraws the footer; an empty or removed icon can no longer leave an inaccessible blank gap.</li><li>Auto mode excludes staff who meet enabled addiction or inactivity thresholds from sponsored/free trains, while paid FIFO orders remain unaffected. Eligible staff rotate once before the lowest-stat member receives an extra train.</li><li>Advertising-budget observations use the 18:10 TCT company-day boundary, and exact budget changes take priority over stale saved daily snapshots.</li><li>Balance can recover an isolated closing wage when complete logs contain an exact post-closing departure, without widening historical inference.</li><li>Progress bars and graph labels use adaptive contrasting outlines for readability across light and dark themes.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.8 - Automatic company workspace handover</summary>
+              <ul><li>Startup and company sync actions verify the current Torn account and company before loading or changing workspace data.</li><li>Changing company opens a pristine workspace and preserves the historical cloud workspace without carrying staff, news, stock, wage, ledger, planner, or company settings across.</li><li>Historical workspaces reopen only when the account is currently attached to that company, and ordinary staff are denied company-workspace access instead of being treated as directors.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.7 - More reliable train payments and closing wages</summary>
+              <ul><li>Training Ledger imports now recognize <strong>!train</strong> or <strong>!trains</strong> at the start of a transfer message even when instructions follow.</li><li>A missing exclamation mark is tolerated in message text, while unrelated words such as training and restrains remain excluded.</li><li>One isolated missing Balance wage day can be recovered when the surrounding verified closing days have the same wage evidence, restoring that day's profit without inventing wider history.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.6 - Accurate daily records and event timing</summary>
+              <ul><li>Sync all after 18:10 TCT can recover today's closing wages from fresh employee pay and the retrieved wage logs, restoring profit in Balance and operating-performance graphs.</li><li>Pay changes after closing are reversed for today's report. Older days still require dated evidence; incomplete or contradictory history stays unknown.</li><li>Employee-efficiency observations before 18:10 TCT belong to the previous company day, and stored rows with reliable timestamps repair themselves.</li><li>Timeline training entries use exact Torn log times and keep those exact events across cloud reloads.</li><li>Corrected operating costs, reports, staff history, and exact training events are uploaded after staff history finishes syncing.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.5 - Wage history from joining</summary>
+              <ul><li>Staff wage history starts with Joined &mdash; salary $0, followed by each dated salary change.</li><li>Sync all retrieves every available hire/wage log page; subsequent syncs fetch new changes and retain the earlier history.</li><li>Zero-pay periods can be reconstructed from the joining date after log coverage is established. Missing or contradictory history is not silently replaced with zero.</li><li>Rehires retain separate joining records and reset their starting salary. Failed syncs preserve stored history and current pay.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.4 - Historical Balance wages</summary>
+              <ul><li>Current wages no longer backfill older Balance dates. Dated zero wages remain zero.</li><li>Wage-change logs retain their exact time and use the 18:10 TCT company-day boundary; re-sync upgrades older date-only entries.</li><li>Unreliable totals saved by older versions are ignored. Unknown historical wages and profit stay blank in Balance, reports, and graphs.</li><li>Loading older staff logs preserves current pay. Use Sync all and older staff logs to recover missing wage history.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.3 - Faster startup, authoritative sync, and role-aware wages</summary>
+              <ul><li>Timeline loading can be disabled persistently, and disabled timelines are omitted from the server bootstrap for faster startup.</li><li>Sync all replaces the routine sync buttons and refreshes business, the authoritative employee roster, stock, news, training actions, wage and role history, advertising changes, and restocking costs.</li><li>Employees missing from a fresh Torn roster move to Past Staff while rehires and local staff fields remain intact.</li><li>Suggested wages now use only each role&apos;s primary and secondary working stats. All wage settings and role requirements accept decimal values.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.2 - Screenshot privacy coverage</summary>
+              <ul><li>Privacy mode now masks staff names and dates in Training log, Train Schedule, Staff, Directors, and Employee Efficiency history.</li><li>Business identity, director, age, founded date, staff metrics, customer counts, chart axes, stock restock quantities, and wage calculator values are covered.</li><li>SVG chart labels, tooltips, and accessibility labels are replaced so hidden values cannot remain readable in screenshots or hover text.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.1 - Python feature parity</summary>
+              <ul><li>Wage system now includes PE-style ROI comparisons, role fit and staff review priority.</li><li>Company goals in Data and reports track rating, operating profit and staffing targets, saved separately for each account/company.</li><li>Sync summaries distinguish cached data from access checks. Staff history preserves current wages when older changes are imported.</li></ul>
+            </details>
+            <details>
+              <summary>v3.1.0 - Recruitment mail composer</summary>
+              <ul><li>Recruitment mail links now fill Torn&apos;s subject and rich HTML editor from the editable Pythagoras template.</li><li>UTF-8 transport preserves emoji and other Unicode glyphs, while inline styling carries the selected Pythagoras theme into the Torn composer.</li><li>Torn mail sends share a global ten-second cooldown across open tabs.</li></ul>
+            </details>
+            <details>
+              <summary>v3.0.9 - Safer sync and forum testimonies</summary>
+              <ul><li>Fixed Settings text and the Sync console accidentally activating Smart sync when clicked.</li><li>Only one user-started sync can run at a time; every sync control now shares disabled, progress, failure, and elapsed-time feedback.</li><li>Thank you notes, Supporters list, and Testimonies now share one three-column row on desktop and stack on smaller screens.</li><li>Testimonies can sync the public CIS forum thread 20 posts at a time, follow Torn&apos;s next-page cursor, exclude MoDuL, deduplicate post IDs, and preserve saved replies when a request fails.</li></ul>
+            </details>
+            <details>
+              <summary>v3.0.8 - Large tables and supporter credits</summary>
+              <ul><li>Large tables now show 50 records initially and load another 50 when you reach the bottom.</li><li>Sorting and filters still use the complete data, and ledger totals, graphs, and exports are unchanged.</li><li>The About supporter list credits historical paid CIS licenses with datetime, Torn name/ID, and pack. Thank you notes include paid and free holders, excluding MoDuL.</li></ul>
+            </details>
+            <details>
+              <summary>v3.0.7 - Restocking costs and smoother loading</summary>
+              <ul><li>Smart, Business, and Stock sync now read exact restocking purchases; Balance, profits, graphs, and reports deduct those costs.</li><li>Stock quantities use consistent thousands separators and preserve explicit zero values.</li><li>The timeline starts with the newest 50 rows and loads the next 50 when you scroll to the bottom.</li><li>Fixed a footer observer loop, batched startup history processing, and removed duplicate startup work and a redundant Smart sync reload.</li></ul>
+            </details>
+            <details>
               <summary>v3.0.4b - Exact training counts in News</summary>
               <ul><li>Company News now reconciles each employee and date against Torn&apos;s exact training-action log instead of continuing to show timestamp-collapsed totals.</li><li>Grouped News shows the exact daily total, while Raw News shows every unique Torn training action after sync.</li><li>Previously saved exact training rows immediately replace lossy News rows with a correct daily summary, and same-second action IDs are preserved through timeline dedupe.</li></ul>
             </details>
@@ -11555,18 +14968,44 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             </details>
           </div>        </div>
       </section>
-      <section class="pp-panel is-third">
-        <div class="pp-head"><div><h3>Testimonies</h3><p>Feedback worth keeping close.</p></div></div>
-        <div class="pp-content"><div class="pp-empty">No testimonies added yet.</div></div>
+      <section class="pp-panel is-third mh-panel">
+        <div class="pp-head"><div><h3>Thank you notes</h3><p>Thank you to everyone who has used a paid or free CIS license. Updated ${Utils.esc(SUPPORTERS.updatedAt)}.</p></div></div>
+        <div class="pp-content">${UI.licenseThankYouTable()}</div>
       </section>
-      <section class="pp-panel is-third">
-        <div class="pp-head"><div><h3>Thank you notes</h3><p>Small credits for people who helped shape the tool.</p></div></div>
-        <div class="pp-content"><div class="pp-empty">Thanks to testers and supporters who helped shape the training ledger, planner, and company analytics workflow.</div></div>
+      <section class="pp-panel is-third mh-panel">
+        <div class="pp-head"><div><h3>Supporters list</h3><p>Thank you to everyone who has supported CIS with a paid license, including past holders. Updated ${Utils.esc(SUPPORTERS.updatedAt)}. Dates show the purchase time where recorded, otherwise the earliest license issue time.</p></div></div>
+        <div class="pp-content">${UI.supportersTable()}</div>
       </section>
-      <section class="pp-panel is-third">
-        <div class="pp-head"><div><h3>Supporters list</h3><p>Names can be public or anonymous.</p></div></div>
-        <div class="pp-content"><div class="pp-empty">Supporters can be listed as their name or Anonymous. For 30-day plans, show the number of supported months beside the name.</div></div>
+      <section class="pp-panel is-third mh-panel">
+        <div class="pp-head"><div><h3>Testimonies</h3><p>Public replies from the CIS forum thread, excluding posts by MoDuL.</p></div><div class="pp-row-actions">${UI.testimonialSyncControls()}</div></div>
+        <div class="pp-content">${UI.testimonialsTable()}</div>
       </section>`;
+    },
+    supportersTable() {
+      const rows = SUPPORTERS.rows.filter((row) => String(row.userId) !== '4022159').sort((a, b) => Utils.dateTimestamp(b.at) - Utils.dateTimestamp(a.at));
+      return `<div class="pp-wrap"><table class="pp-table mh-table"><thead class="mh-table-head"><tr><th>Datetime (TCT)</th><th>User [ID]</th><th>Pack</th></tr></thead>${UI.pagedTableBody('supporters', rows, (row) => `<tr class="mh-table-row"><td class="mh-table-cell" title="${row.dateSource === 'purchase' ? 'Purchase recorded' : 'Earliest license issue recorded'}">${Utils.esc(new Date(row.at).toISOString().slice(0, 19).replace('T', ' '))}</td><td class="mh-table-cell"><a href="https://www.torn.com/profiles.php?XID=${Utils.esc(row.userId)}" target="_blank" rel="noopener noreferrer">${Utils.esc(row.name)} [${Utils.esc(row.userId)}]</a></td><td class="mh-table-cell">${Utils.esc(row.pack)}</td></tr>`, 3)}</table></div>`;
+    },
+    licenseThankYouTable() {
+      const holders = new Map();
+      SUPPORTERS.freeHolders.forEach((row) => holders.set(String(row.userId), { name: row.name, userId: String(row.userId), access: 'Free' }));
+      SUPPORTERS.rows.forEach((row) => holders.set(String(row.userId), { name: row.name, userId: String(row.userId), access: 'Paid' }));
+      holders.delete('4022159');
+      const rows = Array.from(holders.values()).sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId));
+      return `<div class="pp-wrap"><table class="pp-table mh-table"><thead class="mh-table-head"><tr><th>User [ID]</th><th>License history</th></tr></thead>${UI.pagedTableBody('license-thanks', rows, (row) => `<tr class="mh-table-row"><td class="mh-table-cell"><a href="https://www.torn.com/profiles.php?XID=${Utils.esc(row.userId)}" target="_blank" rel="noopener noreferrer">${Utils.esc(row.name)} [${Utils.esc(row.userId)}]</a></td><td class="mh-table-cell">${row.access}</td></tr>`, 2)}</table></div>`;
+    },
+    testimonialSyncControls() {
+      const state = Store.normaliseTestimonials(UI.state.testimonials);
+      const disabled = UI.apiKeyMissing() || UI.isSyncBusy() ? ' disabled' : '';
+      return `<button class="pp-btn mh-button ${UI.syncProgressClass('testimonials')}" style="${UI.syncProgressStyle('testimonials')}" type="button" data-action="sync-testimonials" data-sync-action="testimonials" title="Fetch the latest 20 posts from the public CIS forum thread"${disabled}>Sync comments</button>${state.nextUrl ? `<button class="pp-btn mh-button ${UI.syncProgressClass('testimonials')}" style="${UI.syncProgressStyle('testimonials')}" type="button" data-action="sync-testimonials-older" data-sync-action="testimonials" title="Fetch the next older page from Torn's saved cursor"${disabled}>Load older comments</button>` : ''}`;
+    },
+    testimonialsTable() {
+      const state = Store.normaliseTestimonials(UI.state.testimonials);
+      if (!state.posts.length) {
+        return `<div class="pp-empty">No public replies have been synced yet. Use Sync comments to read the latest forum page.</div><p class="pp-note"><a href="${Utils.esc(APP.testimonialThreadUrl)}" target="_blank" rel="noopener noreferrer">Open the CIS forum thread</a></p>`;
+      }
+      const syncNote = state.lastSynced ? `Last synced ${Utils.dateTime(state.lastSynced)}.` : '';
+      const moreNote = state.nextUrl ? ' More forum pages are available.' : ' All fetched pages are loaded.';
+      return `<p class="pp-note">${Utils.esc(syncNote + moreNote)} <a href="${Utils.esc(APP.testimonialThreadUrl)}" target="_blank" rel="noopener noreferrer">Open thread</a></p><div class="pp-wrap"><table class="pp-table mh-table"><thead class="mh-table-head"><tr><th>Date</th><th>User [ID]</th><th>Comment</th><th>Score</th></tr></thead>${UI.pagedTableBody('testimonials', state.posts, (row) => `<tr class="mh-table-row pp-detail-row"><td class="mh-table-cell">${Utils.esc(Utils.dateTime(row.createdTime))}</td><td class="mh-table-cell"><a href="https://www.torn.com/profiles.php?XID=${Utils.esc(row.authorId)}" target="_blank" rel="noopener noreferrer">${Utils.esc(row.authorName)} [${Utils.esc(row.authorId)}]</a></td><td class="mh-table-cell">${Utils.esc(row.content)}</td><td class="mh-table-cell">${Utils.esc(row.likes - row.dislikes)}</td></tr>`, 4)}</table></div>`;
     },
     dateFormatSelect(currentFormat) {
       return `<select class="pp-select" name="dateFormat" data-date-format-select>${Utils.dateFormatOptions().map(([value, label]) => `<option value="${value}" ${currentFormat === value ? 'selected' : ''}>${Utils.esc(label)}</option>`).join('')}</select>`;
@@ -11707,6 +15146,22 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       const titlebar = root.querySelector('[data-drag-handle]');
       if (titlebar && doc === document) titlebar.addEventListener('pointerdown', UI.startDrag);
+    },
+
+    bindEffectivenessTooltips(root) {
+      if (!root || !root.querySelectorAll) return;
+      Array.from(root.querySelectorAll('.pp-effectiveness-tip[data-tooltip-html]')).forEach((anchor) => {
+        if (anchor.dataset.ppTooltipBound) return;
+        anchor.addEventListener('mouseenter', () => UI.showTooltip(anchor));
+        anchor.addEventListener('mouseleave', () => {
+          if (UI.activeTooltipAnchor === anchor) UI.hideTooltip();
+        });
+        anchor.addEventListener('focus', () => UI.showTooltip(anchor));
+        anchor.addEventListener('blur', () => {
+          if (UI.activeTooltipAnchor === anchor) UI.hideTooltip();
+        });
+        anchor.dataset.ppTooltipBound = '1';
+      });
     },
 
     autosaveTarget(control) {
@@ -11885,6 +15340,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const parts = subtab.dataset.subtab.split(':');
         if (parts[0] === 'staff') UI.state.ui.staffTab = parts[1];
         if (parts[0] === 'director') UI.state.ui.directorTab = parts[1];
+        if (parts[0] === 'ledger' && ['orders', 'add', 'done'].includes(parts[1])) UI.state.ui.ledgerTab = parts[1];
         UI.saveRender();
         return;
       }
@@ -11912,13 +15368,33 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return;
       }
 
+      const eeSeries = event.target.closest('[data-ee-series]');
+      if (eeSeries) {
+        const key = String(eeSeries.dataset.eeSeries || '');
+        const selected = UI.employeeEfficiencySeriesState();
+        selected[key] = selected[key] === false;
+        if (!Object.values(selected).some(Boolean)) {
+          selected[key] = true;
+          UI.toast('Keep at least one EE component line visible.');
+          return;
+        }
+        UI.saveRender();
+        return;
+      }
+
       const button = event.target.closest('[data-action]');
       if (!button) return;
       const action = button.dataset.action;
       const id = button.dataset.id;
+      if (action === 'save-company-goals') { UI.saveCompanyGoals(UI.currentRoot()); return; }
+      if (UI.runSyncAction(action, button)) {
+        event.preventDefault();
+        return;
+      }
       if (action === 'toggle-min') UI.toggleMinimized();
-      if (action === 'toggle-edit-mode') { UI.state.ui.editMode = !UI.state.ui.editMode; UI.saveRender(UI.state.ui.editMode ? 'Panel edit mode enabled.' : 'Panel edit mode disabled.'); }
       if (action === 'toggle-privacy') { UI.state.ui.privacyMode = !UI.state.ui.privacyMode; UI.saveRender(UI.state.ui.privacyMode ? 'Privacy mode enabled for screenshots.' : 'Privacy mode disabled.'); }
+      if (action === 'install-update') { UI.openAvailableUpdate(); return; }
+      if (action === 'retry-update-check') { UI.checkForUpdates(true); return; }
       if (action === 'reset-ui') UI.resetUi();
       if (action === 'focus-api-key') UI.focusApiKey();
       if (action === 'start-tour') UI.startTour();
@@ -11929,6 +15405,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (action === 'collapse-panel') UI.togglePanel(button.dataset.panelId);
       if (action === 'show-panel-hint') UI.showPanelHint(button.dataset.panelId);
       if (action === 'toggle-timeline-grouped') { UI.state.ui.timelineGrouped = UI.state.ui.timelineGrouped === false; UI.saveRender(UI.state.ui.timelineGrouped ? 'Timeline grouped view enabled.' : 'Timeline raw event view enabled.'); }
+      if (action === 'timeline-more') UI.loadMoreTimeline(UI.currentRoot());
+      if (action === 'table-more') UI.loadMoreTable(button.closest('[data-row-batch]'));
       if (action === 'toggle-analytics-week') UI.toggleAnalyticsWeek(button.dataset.weekKey || '');
       if (action === 'balance-prev') UI.shiftDailyBalanceWeek(-7);
       if (action === 'balance-next') UI.shiftDailyBalanceWeek(7);
@@ -11937,9 +15415,28 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (action === 'graph-next') UI.shiftGraph(1);
       if (action === 'popup-mode') UI.openPopup();
       if (action === 'embed-mode') UI.closePopup();
+      if (action === 'edit-ledger-instructions') UI.startLedgerInstructionEdit(id);
+      if (action === 'save-ledger-instructions') UI.saveLedgerInstructionEdit(id);
+      if (action === 'cancel-ledger-instructions') UI.cancelLedgerInstructionEdit(id);
       if (action === 'delete-ledger') UI.deleteLedger(id);
-      if (action === 'copy-ledger-receipt') UI.copyLedgerReceipt(id);
-      if (action === 'edit-person') { UI.state.ui.editPersonKey = button.dataset.personKey || ''; UI.saveRender(); }
+      if (action === 'copy-ledger-receipt') UI.copyLedgerReceipt(id, button.ownerDocument && button.ownerDocument.defaultView);
+      if (action === 'start-ledger-training') UI.startLedgerTraining(id);
+      if (action === 'prepare-ledger-training-position') UI.prepareLedgerTrainingPosition();
+      if (action === 'confirm-planner-position-change') UI.stagePlannerPositionChange();
+      if (action === 'apply-planner-position-change') UI.applyPlannerPositionChange();
+      if (action === 'retry-planner-position-change') UI.retryPlannerPositionChange();
+      if (action === 'cancel-planner-position-change') UI.cancelPlannerPositionChange();
+      if (action === 'ledger-train-next') UI.ledgerTrainNext();
+      if (action === 'restore-ledger-training-position') UI.restoreLedgerTrainingPosition();
+      if (action === 'keep-ledger-training-position') UI.keepLedgerTrainingPosition();
+      if (action === 'restore-planner-positions') UI.restorePlannerPositions();
+      if (action === 'keep-planner-positions') UI.keepPlannerPositions();
+      if (action === 'dismiss-ledger-training') UI.dismissLedgerTraining();
+      if (action === 'edit-person') {
+        UI.state.ui.editPersonKey = button.dataset.personKey || '';
+        if (UI.state.ui.tab === 'wage') { UI.state.ui.tab = 'staff'; UI.state.ui.staffTab = 'current'; }
+        UI.saveRender();
+      }
       if (action === 'edit-director') { UI.state.ui.editDirectorKey = button.dataset.directorKey || ''; UI.saveRender(); }
       if (action === 'close-director-card') UI.closeDirectorCard();
       if (action === 'request-fire-person') UI.requestFirePerson(button.dataset.personKey || '');
@@ -11948,30 +15445,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (action === 'nav-person') UI.navigatePersonCard(button.dataset.personKey || '');
       if (action === 'close-person-card') UI.closePersonCard();
       if (action === 'fetch-person-racing-skill') UI.fetchPersonRacingSkill(button.dataset.personKey || '');
-      if (action === 'sync-person-role-log') UI.syncPersonRoleLog(button.dataset.personKey || '');
-      if (action === 'sync-person-role-log-older') UI.syncPersonRoleLog(button.dataset.personKey || '', { older: true });
       if (action === 'use-train') UI.useTrain(id);
       if (action === 'build-planner') UI.buildPlanner();
+      if (action === 'build-today-planner') UI.buildTodayPlanner();
       if (action === 'reset-planner-day') UI.resetPlannerDay(button.dataset.day || '');
       if (action === 'start-training-queue') UI.startTrainingQueue();
       if (action === 'open-training-queue-page') UI.openTrainingQueuePage();
       if (action === 'open-stock-page') UI.openStockPage();
       if (action === 'click-training-action') UI.clickTrainingAction();
-      if (action === 'smart-sync') UI.smartSync();
-      if (action === 'sync-training-log') UI.syncTrainingLog();
-      if (action === 'import-training-orders-log') UI.importTrainingOrdersFromLog();
       if (action === 'training-log-oldest') UI.jumpTrainingLog('oldest');
       if (action === 'training-log-prev') UI.shiftTrainingLogWeek(-7);
       if (action === 'training-log-next') UI.shiftTrainingLogWeek(7);
       if (action === 'training-log-latest') UI.jumpTrainingLog('latest');
-      if (action === 'sync-past-staff') UI.syncPastStaff();
-      if (action === 'sync-news') UI.syncNews();
-      if (action === 'sync-news-backfill') UI.syncNews({ backfill: true });
-      if (action === 'sync-employees') UI.syncEmployees();
-      if (action === 'sync-business') UI.syncBusiness();
-      if (action === 'sync-profile') UI.syncProfile();
-      if (action === 'sync-detailed') UI.syncDetailed();
-      if (action === 'sync-stock') UI.syncStock();
       if (action === 'suggest-stock-order') UI.suggestStockOrder();
       if (action === 'apply-stock-order') UI.applyStockOrderToTorn();
       if (action === 'toggle-api-key') UI.toggleApiKey();
@@ -12009,6 +15494,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       UI.state.ledger.push(entry);
       Ledger.prepare(UI.state);
       Planner.build(UI.state);
+      UI.state.ui.ledgerTab = Ledger.totals(entry, UI.state.settings).done ? 'done' : 'orders';
       UI.recordLedgerPending();
       UI.scheduleLedgerCloudSave(100);
       UI.saveRender(`Ledger entry ${entry.orderId || ''} added.`);
@@ -12140,9 +15626,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const uiCheck = event.target.closest('[data-ui-check]');
       if (uiCheck) {
         UI.state.ui[uiCheck.dataset.uiCheck] = uiCheck.checked;
-        UI.saveRender(uiCheck.dataset.uiCheck === 'dailyBalanceIncludeWages'
+        const message = uiCheck.dataset.uiCheck === 'dailyBalanceIncludeWages'
           ? (uiCheck.checked ? 'Balance wages enabled.' : 'Balance wages set to $0.')
-          : undefined);
+          : uiCheck.dataset.uiCheck === 'startMinimized'
+            ? (uiCheck.checked ? 'CIS will start minimized after the next page refresh.' : 'CIS will start expanded after the next page refresh.')
+            : uiCheck.dataset.uiCheck === 'timelineEnabled'
+              ? (uiCheck.checked ? 'Timeline will load after the next page refresh.' : 'Timeline startup loading disabled; saved history is unchanged.')
+            : undefined;
+        UI.saveRender(message);
         return;
       }
       const plannerField = event.target.closest('[data-planner-field]');
@@ -12245,9 +15736,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         form.payment.value = Ledger.totals(seed, UI.state.settings).finalCost.toLocaleString('en-US');
       }
       const entry = Ledger.fromForm(form, UI.state.settings);
-      const totals = Ledger.totals(entry, UI.state.settings);
-      const effective = totals.totalTrains ? Math.round(totals.finalCost / totals.totalTrains) : totals.price;
-      preview.textContent = `Final cost: ${Utils.money(totals.finalCost)} (${totals.totalDiscount}% discount), effective ${Utils.money(effective)} / train, ${totals.remaining} remaining`;
+      preview.textContent = Ledger.previewText(entry, UI.state.settings);
     },
 
     updateLedgerField(field) {
@@ -12255,6 +15744,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (!row) return;
       const entry = UI.state.ledger.find((item) => item.id === row.dataset.ledgerRow);
       if (!entry) return;
+      const wasDone = Ledger.totals(entry, UI.state.settings).done;
       const name = field.dataset.ledgerField;
       if (field.type === 'checkbox') entry[name] = field.checked;
       else if (name === 'entryDate') {
@@ -12303,21 +15793,71 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (remaining) remaining.textContent = String(totals.remaining);
       if (discount) discount.textContent = String(totals.totalDiscount);
       if (balance) balance.textContent = Utils.money(totals.balance);
+      row.classList.toggle('is-done', totals.done);
+      if (name === 'done') field.checked = totals.done;
       Planner.build(UI.state);
       UI.updateLedgerSummary();
       UI.recordLedgerPending();
       UI.scheduleLedgerCloudSave(300);
       if (name === 'done' || name === 'paid') {
-        UI.saveRender('Order status updated.');
+        if (name === 'done' && wasDone !== totals.done) UI.removeLedgerRow(entry.id);
+        Store.save(UI.state);
+        UI.scheduleWorkspaceMirrorSave('ledger-status', 1800);
+        UI.toast('Order status updated.');
         return;
       }
       Store.save(UI.state);
+    },
+
+    removeLedgerRow(id) {
+      const root = UI.currentRoot();
+      if (!root || !root.querySelector) return;
+      const row = Array.from(root.querySelectorAll('[data-ledger-row]')).find((candidate) => candidate.dataset.ledgerRow === String(id || ''));
+      if (!row) {
+        UI.updateLedgerTabCounts(root);
+        return;
+      }
+      const body = row.closest('[data-row-batch]');
+      const batch = body && body.__ppcisRowBatch;
+      row.remove();
+      if (batch) {
+        batch.rows = (batch.rows || []).filter((entry) => entry.id !== id);
+        batch.count = Math.max(0, batch.count - 1);
+        UI.rowBatchViews.set(batch.id, { key: batch.key, count: batch.count });
+      }
+      if (body) {
+        Array.from(body.querySelectorAll('[data-ledger-row]')).forEach((visibleRow, index) => {
+          if (visibleRow.cells && visibleRow.cells[0]) visibleRow.cells[0].textContent = String(index + 1);
+        });
+        const total = batch ? batch.rows.length : body.querySelectorAll('[data-ledger-row]').length;
+        const count = body.querySelectorAll('[data-ledger-row]').length;
+        const countNode = body.querySelector('[data-row-batch-count]');
+        if (countNode) countNode.textContent = `Showing ${Utils.formatNumber(count)} of ${Utils.formatNumber(total)} rows.`;
+        if (!total) {
+          if (batch && batch.observer) batch.observer.disconnect();
+          body.innerHTML = `<tr><td colspan="15"><div class="pp-empty">${UI.state.ui.ledgerTab === 'done' ? 'No completed training orders yet.' : 'No running training orders.'}</div></td></tr>`;
+        }
+      }
+      UI.updateLedgerTabCounts(root);
+    },
+
+    updateLedgerTabCounts(root) {
+      const host = root || UI.currentRoot();
+      if (!host || !host.querySelector) return;
+      const rows = UI.visibleLedgerRows();
+      const done = rows.filter((entry) => Ledger.totals(entry, UI.state.settings).done).length;
+      const values = { orders: rows.length - done, done };
+      Object.entries(values).forEach(([tab, count]) => {
+        const node = host.querySelector(`[data-ledger-tab-count="${tab}"]`);
+        if (node) node.textContent = `(${count})`;
+      });
     },
 
     updateLedgerSummary() {
       const summaryNode = UI.currentRoot().querySelector('[data-ledger-summary]');
       if (!summaryNode) return;
       summaryNode.innerHTML = UI.summaryStats(Ledger.summary(UI.state.ledger, UI.state.settings));
+      UI.updateLedgerTabCounts(UI.currentRoot());
     },
 
     markPersonCardDirty(form, isDirty) {
@@ -12470,6 +16010,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
 
     syncPersonRoleLog(personKey, options) {
       const opts = options || {};
+      const syncId = 'person-role-log';
       const form = UI.currentRoot().querySelector('[data-person-card]');
       if (UI.isPersonCardDirty(form)) {
         UI.toast('Save the staff card before syncing the staff log, so I do not overwrite unsaved edits.');
@@ -12485,29 +16026,34 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       UI.captureSettingsInputs(UI.currentRoot());
       const requestParams = opts.older ? { nextUrl: person.roleLogNextUrl } : { log: '6242,6263,6265,6267', limit: 100 };
-      ApiClient.userLog(userId, UI.state.settings.apiKey, requestParams)
+      UI.beginSync(syncId, `${opts.older ? 'Load older' : 'Sync'} staff log for ${person.name || userId}`);
+      return ApiClient.userLog(userId, UI.state.settings.apiKey, requestParams)
         .then((data) => {
           const nextUrl = ApiClient.safeNextLink(data);
           const rawActions = Timeline.staffActionsFromUserLog(data, person, UI.state);
           const actions = rawActions;
           if (!actions.length) {
             UI.updatePersonByKey(personKey, { roleLogSyncedAt: Utils.nowIso(), roleLogNextUrl: nextUrl });
-            UI.saveRender(nextUrl ? 'No matching company staff actions found on this page. Older page cursor saved.' : 'No company staff actions found in the latest interaction logs for this member.');
-            return;
+            const message = nextUrl ? 'No matching company staff actions found on this page. Older page cursor saved.' : 'No company staff actions found in the latest interaction logs for this member.';
+            UI.saveRender(message);
+            UI.finishSync(syncId, message);
+            return { ok: true, message, added: 0, nextUrl };
           }
           const updated = Object.assign({}, person);
-          const trainingRows = Timeline.trainingRowsFromStaffActions(actions, person);
+          const trainingRows = Timeline.trainingRowsFromStaffActions(actions, person, UI.state);
           actions.forEach((action) => {
             if (action.type === 'hire' && action.timestamp) {
-              updated.hiredAt = action.timestamp;
-              updated.joinedDate = action.timestamp;
+              updated.hireHistory = Company.hireHistoryWithJoin(updated, action.timestamp, action.id);
+              if (action.timestamp >= Utils.dateTimestamp(Company.employmentStart(updated))) {
+                updated.hiredAt = action.timestamp;
+                updated.joinedDate = action.timestamp;
+              }
             }
             if (action.type === 'rank_change') {
               updated.rankHistory = Company.rankHistoryWithChange(updated, action.previousRank, action.newRank, action.timestamp || Utils.todayInput());
             }
             if (action.type === 'wage_change') {
               updated.wageHistory = Company.wageHistoryWithChange(updated, action.previousWage, action.newWage, action.timestamp || Utils.todayInput());
-              updated.wage = action.newWage;
             }
           });
           if (trainingRows.length) {
@@ -12525,9 +16071,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           };
           if (updated.hiredAt) updates.hiredAt = updated.hiredAt;
           if (updated.joinedDate) updates.joinedDate = updated.joinedDate;
+          if (updated.hireHistory) updates.hireHistory = updated.hireHistory;
           if (updated.rankHistory) updates.rankHistory = updated.rankHistory;
           if (updated.wageHistory) updates.wageHistory = updated.wageHistory;
-          if (updated.wage !== undefined) updates.wage = updated.wage;
           UI.updatePersonByKey(personKey, updates);
           Planner.build(UI.state);
           const counts = actions.reduce((sum, action) => {
@@ -12537,9 +16083,17 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           const inferredText = inferredRanks.inferred ? `, ${inferredRanks.inferred} role ID${inferredRanks.inferred === 1 ? '' : 's'} inferred` : '';
           const conflictText = inferredRanks.conflicts ? ` (${inferredRanks.conflicts} role ID conflict${inferredRanks.conflicts === 1 ? '' : 's'} skipped)` : '';
           const cursorText = nextUrl ? ' Older log page available.' : ' No older log page returned.';
-          UI.saveRender(`Synced ${opts.older ? 'older ' : ''}staff log for ${person.name || userId}: ${counts.training || 0} train${counts.training === 1 ? '' : 's'}, ${counts.rank_change || 0} rank change${counts.rank_change === 1 ? '' : 's'}, ${counts.wage_change || 0} wage change${counts.wage_change === 1 ? '' : 's'}${inferredText}${conflictText}.${cursorText}`);
+          const message = `Synced ${opts.older ? 'older ' : ''}staff log for ${person.name || userId}: ${counts.training || 0} train${counts.training === 1 ? '' : 's'}, ${counts.rank_change || 0} rank change${counts.rank_change === 1 ? '' : 's'}, ${counts.wage_change || 0} wage change${counts.wage_change === 1 ? '' : 's'}${inferredText}${conflictText}.${cursorText}`;
+          UI.saveRender(message);
+          UI.finishSync(syncId, message);
+          return { ok: true, message, added: actions.length, nextUrl };
         })
-        .catch((error) => UI.toast(`${error.message} Staff log sync needs a Full access key or a custom key with user -> log.`));
+        .catch((error) => {
+          UI.failSync(syncId, error);
+          const message = `${error.message} Staff log sync needs a Full access key or a custom key with user -> log.`;
+          UI.toast(message);
+          return { ok: false, message };
+        });
     },
 
     currentRoot() {
@@ -12554,12 +16108,887 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return UI.root;
     },
 
+    ledgerTrainingSession() {
+      const session = UI.state && UI.state.ui && UI.state.ui.ledgerTrainingSession;
+      return session && typeof session === 'object' && !Array.isArray(session) ? session : null;
+    },
+
+    plannerPositionRestores(date) {
+      const rows = UI.state && UI.state.ui && Array.isArray(UI.state.ui.plannerPositionRestores)
+        ? UI.state.ui.plannerPositionRestores
+        : [];
+      const day = String(date || '');
+      const userId = String(UI.state && UI.state.settings && UI.state.settings.userId || '');
+      const companyId = String(UI.state && UI.state.settings && UI.state.settings.companyId || UI.state && UI.state.company && UI.state.company.profile && UI.state.company.profile.id || '');
+      return rows.filter((row) => row
+        && (!row.userId || String(row.userId) === userId)
+        && (!row.companyId || String(row.companyId) === companyId)
+        && (!day || String(row.plannerDate || '') === day));
+    },
+
+    pendingPlannerPositionRestores(date) {
+      return UI.plannerPositionRestores(date).filter((row) => row && !row.restored && !row.restoreDeclined);
+    },
+
+    rememberPlannerPositionRestore(session) {
+      const active = session || UI.ledgerTrainingSession();
+      if (!active || active.origin !== 'planner' || !active.positionChanged || !active.originalRank
+        || String(active.originalRank) === String(active.targetRank || '')) return null;
+      UI.state.ui.plannerPositionRestores = Array.isArray(UI.state.ui.plannerPositionRestores)
+        ? UI.state.ui.plannerPositionRestores
+        : [];
+      const date = String(active.plannerDate || '');
+      const playerId = String(active.playerId || '');
+      let row = UI.state.ui.plannerPositionRestores.find((item) => String(item && item.plannerDate || '') === date
+        && String(item && item.playerId || '') === playerId);
+      if (!row) {
+        row = {
+          plannerDate: date,
+          userId: String(UI.state.settings.userId || ''),
+          companyId: String(UI.state.settings.companyId || UI.state.company.profile.id || ''),
+          playerId,
+          playerName: String(active.playerName || ''),
+          originalRank: String(active.originalRank || ''),
+          originalPosition: String(active.originalPosition || active.currentPosition || ''),
+          targetRank: String(active.targetRank || ''),
+          requestedPosition: String(active.requestedPosition || ''),
+          restored: false,
+          restoreDeclined: false
+        };
+        UI.state.ui.plannerPositionRestores.push(row);
+      } else {
+        row.playerName = String(active.playerName || row.playerName || '');
+        row.targetRank = String(active.targetRank || row.targetRank || '');
+        row.requestedPosition = String(active.requestedPosition || row.requestedPosition || '');
+        row.restored = false;
+        row.restoreDeclined = false;
+      }
+      return row;
+    },
+
+    promptPlannerPositionRestores(date) {
+      const pending = UI.pendingPlannerPositionRestores(date);
+      if (!pending.length) return false;
+      let session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner' || String(session.plannerDate || '') !== String(date || '')) {
+        session = {
+          entryId: '', orderId: 'Planner queue', playerId: '', playerName: '', requestedPosition: '',
+          total: 0, dispatched: 0, origin: 'planner', plannerDate: String(date || ''),
+          positionChanged: true, restored: false, queueRestoreOnly: true, error: ''
+        };
+        UI.state.ui.ledgerTrainingSession = session;
+      }
+      session.phase = 'queue-restore-prompt';
+      session.queueRestoreOnly = true;
+      session.error = '';
+      return true;
+    },
+
+    ledgerTrainingEntry(session) {
+      const active = session || UI.ledgerTrainingSession();
+      if (!active) return null;
+      return (UI.state.ledger || []).find((entry) => String(entry.id || '') === String(active.entryId || '')) || null;
+    },
+
+    ledgerPositionKey(value) {
+      return String(value || '')
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/gi, ' ')
+        .trim()
+        .toLowerCase();
+    },
+
+    trainingOrderForSlot(slot) {
+      if (!slot || String(slot.type || '').toLowerCase() !== 'paid') return null;
+      const entryId = String(slot.entryId || '').trim();
+      if (entryId) {
+        const exact = (UI.state.ledger || []).find((entry) => String(entry.id || '') === entryId);
+        if (exact) {
+          const totals = Ledger.totals(exact, UI.state.settings);
+          return exact.contractType === 'paid' && totals.paid && !totals.done && totals.remaining > 0 ? exact : null;
+        }
+      }
+      const identityMaps = Company.identityMaps(UI.state);
+      const wanted = Company.resolveIdentity({ id: slot.playerId, name: slot.playerName }, UI.state, identityMaps);
+      return (UI.state.ledger || [])
+        .filter((entry) => {
+          const totals = Ledger.totals(entry, UI.state.settings);
+          if (entry.contractType !== 'paid' || !totals.paid || totals.done || totals.remaining <= 0) return false;
+          return Company.resolveIdentity({ id: entry.playerId, name: entry.playerName }, UI.state, identityMaps) === wanted;
+        })
+        .sort((left, right) => String(left.createdAt || '').localeCompare(String(right.createdAt || '')))[0] || null;
+    },
+
+    trainingPositionRequirement(slot) {
+      if (!slot || String(slot.type || '').toLowerCase() !== 'paid') return null;
+      const entry = UI.trainingOrderForSlot(slot);
+      if (!entry) {
+        return { entry: null, requestedPosition: '', currentPosition: '', matches: false, blocked: true, reason: 'This paid slot is no longer linked to an open training order. Rebuild the calendar or sync order history before training.' };
+      }
+      const requestedPosition = String(entry.requestedPosition || '').trim();
+      if (!requestedPosition) return null;
+      const person = Planner.resolveRosterPerson({ id: slot.playerId, name: slot.playerName }, UI.state);
+      let currentPosition = String(person && (person.role || person.currentRole) || slot.role || '').trim();
+      let matches = !!currentPosition && UI.ledgerPositionKey(currentPosition) === UI.ledgerPositionKey(requestedPosition);
+      const live = UI.ledgerTrainingPositionContext({
+        playerId: String(slot.playerId || entry.playerId || ''),
+        requestedPosition
+      });
+      if (live && live.select) {
+        const selected = live.options.find((option) => String(option.value) === String(live.select.value));
+        currentPosition = String(selected && (selected.textContent || selected.label) || currentPosition).trim();
+        matches = !!live.target && String(live.select.value) === String(live.target.value);
+      }
+      return { entry, requestedPosition, currentPosition, matches, blocked: false, live };
+    },
+
+    plannerPositionSessionMatches(session, prepared, target) {
+      if (!session || session.origin !== 'planner' || !prepared || !target) return false;
+      return String(session.plannerDate || '') === String(prepared.date || '')
+        && Utils.int(session.plannerStartIndex, -1) + Utils.int(session.dispatched, 0) === Utils.int(target.queueIndex, -2)
+        && String(session.playerId || '') === String(target.playerId || '')
+        && String(session.entryId || '') === String(target.entryId || '');
+    },
+
+    startPlannerPositionTraining(prepared, target, requirement) {
+      const details = requirement || UI.trainingPositionRequirement(target);
+      if (!details || !details.entry) {
+        UI.saveRender(details && details.reason ? details.reason : 'The paid training order could not be linked safely. Rebuild the calendar before training.');
+        return false;
+      }
+      const active = UI.ledgerTrainingSession();
+      if (UI.plannerPositionSessionMatches(active, prepared, target)) {
+        if (active.phase === 'ready') UI.ledgerTrainNext();
+        else UI.toast('This train is on position hold. Use the safety panel to finish verification or restore the employee first.');
+        return true;
+      }
+      if (active && active.positionChanged && !active.restored && active.phase !== 'complete') {
+        UI.toast('Restore the employee from the active position session before starting another train.');
+        return true;
+      }
+      let total = 0;
+      for (let index = Utils.int(target.queueIndex, 0); index < prepared.slots.length; index += 1) {
+        const slot = prepared.slots[index];
+        if (String(slot.entryId || '') !== String(details.entry.id || '') || String(slot.playerId || '') !== String(target.playerId || '')) break;
+        total += 1;
+      }
+      UI.startLedgerTraining(details.entry.id, {
+        origin: 'planner',
+        total: Math.max(1, total),
+        plannerDate: prepared.date,
+        plannerStartIndex: target.queueIndex,
+        currentPosition: details.currentPosition
+      });
+      const session = UI.ledgerTrainingSession();
+      if (!session) return false;
+      session.phase = 'position-confirm';
+      const current = details.currentPosition || 'unknown';
+      UI.renderLedgerTraining(`${target.playerName || target.playerId} is in ${current}, but the order requests ${details.requestedPosition}. Choose OK or Cancel above the queue + button.`);
+      return true;
+    },
+
+    ledgerTrainingPanel() {
+      const session = UI.ledgerTrainingSession();
+      if (!session) return '';
+      const phase = String(session.phase || 'prepare');
+      const total = Math.max(0, Utils.int(session.total, 0));
+      const dispatched = Utils.clamp(Utils.int(session.dispatched, 0), 0, total);
+      const remaining = Math.max(0, total - dispatched);
+      const position = session.requestedPosition || 'the current position';
+      const plannerSession = session.origin === 'planner';
+      const queueRestore = phase.startsWith('queue-restore');
+      const restoreRows = queueRestore ? UI.pendingPlannerPositionRestores(session.plannerDate) : [];
+      let primary = '';
+      if (phase === 'queue-restore-prompt' || phase === 'queue-restore-error') {
+        primary = '<button class="pp-btn is-primary" type="button" data-action="restore-planner-positions">Restore all original positions</button>';
+      } else if (plannerSession && phase === 'position-confirm') {
+        primary = '<button class="pp-btn is-primary" type="button" data-action="confirm-planner-position-change">OK — select position</button>';
+      } else if (plannerSession && phase === 'position-staged') {
+        primary = '<button class="pp-btn is-primary" type="button" data-action="apply-planner-position-change">Update position</button>';
+      } else if (plannerSession && phase === 'error') {
+        primary = '<button class="pp-btn is-primary" type="button" data-action="retry-planner-position-change">Try again</button>';
+      } else if (phase === 'restore-prompt' || phase === 'restore-error') {
+        primary = '<button class="pp-btn is-primary" type="button" data-action="restore-ledger-training-position">Restore original position</button>';
+      } else if (phase === 'prepare' || phase === 'error') {
+        primary = `<button class="pp-btn is-primary" type="button" data-action="prepare-ledger-training-position">Prepare ${Utils.esc(position)}</button>`;
+      } else if (phase === 'ready') {
+        primary = plannerSession
+          ? '<button class="pp-btn" type="button" disabled>Use queue + to train</button>'
+          : `<button class="pp-btn is-primary" type="button" data-action="ledger-train-next">Train next (${dispatched + 1}/${total})</button>`;
+      } else if (phase === 'complete') {
+        primary = '<button class="pp-btn is-primary" type="button" data-action="import-training-orders-log" data-sync-action="training-log">Sync order history</button>';
+      } else {
+        const waiting = phase === 'cooldown' ? 'Waiting for Torn…' : (phase.startsWith('restore') || phase.startsWith('queue-restore')) ? 'Restoring position…' : 'Checking position…';
+        primary = `<button class="pp-btn" type="button" disabled>${waiting}</button>`;
+      }
+      const needsRestore = !!session.positionChanged && !session.restored && phase !== 'complete' && phase !== 'restore-prompt' && phase !== 'restore-error' && !phase.startsWith('restore');
+      const plannerHold = session.origin === 'planner' && !dispatched
+        ? `Planner paused before this train. Current position: ${session.currentPosition || 'unknown'} · Requested position: ${position}. No Torn Train action runs until the requested position is verified.`
+        : '';
+      const message = queueRestore
+        ? `Queue complete · ${restoreRows.length} changed employee position${restoreRows.length === 1 ? '' : 's'} still ${restoreRows.length === 1 ? 'needs' : 'need'} restoring.`
+        : phase === 'complete' && session.queueRestoreOnly
+        ? `Queue complete; ${session.restoreDeclined ? 'the remaining employee positions were kept by choice' : 'all changed employees were restored to their original positions'}. Sync order history to confirm the dispatched trains.`
+        : phase === 'complete'
+        ? `${dispatched} train action${dispatched === 1 ? '' : 's'} dispatched${session.restoreDeclined ? `; ${position} was kept` : (session.restorationDeferred ? '; the original position is queued for restoration after the full queue' : (session.positionChanged ? ' and the original position restored' : ''))}. Sync order history to confirm them in the ledger.`
+        : (plannerHold || `${dispatched}/${total} dispatched · ${remaining} remaining · Requested position: ${position}. Each Train next press performs exactly one Torn action.`);
+      return `<div class="pp-empty" data-ledger-training-session>
+        <strong>Training ${Utils.esc(session.orderId || 'order')} · ${Utils.esc(session.playerName || session.playerId || 'staff')}</strong><br>
+        <span>${Utils.esc(message)}</span>
+        ${session.error ? `<br><span class="pp-bad">${Utils.esc(session.error)}</span>` : ''}
+        <div class="pp-row-actions" style="margin-top:8px">
+          ${primary}
+          ${phase === 'restore-prompt' || phase === 'restore-error' ? `<button class="pp-btn" type="button" data-action="keep-ledger-training-position">Keep ${Utils.esc(position)}</button>` : ''}
+          ${phase === 'queue-restore-prompt' || phase === 'queue-restore-error' ? '<button class="pp-btn" type="button" data-action="keep-planner-positions">Keep current positions</button>' : ''}
+          ${needsRestore && !queueRestore ? '<button class="pp-btn is-danger" type="button" data-action="restore-ledger-training-position">Restore original position</button>' : ''}
+          ${queueRestore ? '' : `<button class="pp-btn" type="button" data-action="dismiss-ledger-training">${phase === 'complete' ? 'Close' : 'Cancel'}</button>`}
+        </div>
+      </div>`;
+    },
+
+    renderLedgerTraining(message) {
+      Store.save(UI.state);
+      const root = UI.currentRoot();
+      if (root && root.querySelectorAll) {
+        root.querySelectorAll('[data-ledger-training-host]').forEach((host) => {
+          host.innerHTML = UI.ledgerTrainingPanel();
+        });
+        const session = UI.ledgerTrainingSession();
+        const active = UI.state.planner && UI.state.planner.trainingQueue;
+        const date = String((session && session.plannerDate) || (active && active.date) || '');
+        const day = (UI.state.planner.days || []).find((item) => String(item && item.date || '') === date);
+        const queueView = UI.plannerQueueView();
+        if (day) {
+          root.querySelectorAll('[data-planner-position-overlay]').forEach((host) => {
+            host.innerHTML = UI.plannerPositionPrompt(day);
+          });
+          root.querySelectorAll('[data-planner-training-controls]').forEach((host) => {
+            if (String(host.dataset.plannerTrainingControls || '') === date) host.innerHTML = UI.plannerDayTrainControls(day, queueView);
+          });
+          root.querySelectorAll('[data-planner-day]').forEach((container) => {
+            if (String(container.dataset.plannerDay || '') !== date) return;
+            const activeIndex = queueView && queueView.date === date ? queueView.activeIndex : -1;
+            container.querySelectorAll('.pp-day-row').forEach((row, index) => row.classList.toggle('is-active', index === activeIndex));
+          });
+        }
+      }
+      if (message) UI.toast(message);
+    },
+
+    startLedgerTraining(id, options) {
+      const opts = options || {};
+      const entry = (UI.state.ledger || []).find((item) => String(item.id || '') === String(id || ''));
+      if (!entry) return;
+      const totals = Ledger.totals(entry, UI.state.settings);
+      if (!entry.playerId) {
+        UI.toast('Sync employees before training this order so Torn has a linked user ID.');
+        return;
+      }
+      if (totals.remaining <= 0) {
+        UI.toast('This training order has no remaining trains.');
+        return;
+      }
+      const eligibility = Planner.slotEligibility({ playerId: entry.playerId, playerName: entry.playerName }, UI.state, Utils.todayInput());
+      if (!eligibility.eligible) {
+        UI.toast(`${entry.playerName || entry.playerId} cannot receive a train today. ${eligibility.reason || 'The employee is not currently eligible.'}`);
+        return;
+      }
+      const active = UI.ledgerTrainingSession();
+      if (active && active.entryId !== entry.id && active.positionChanged && !active.restored && active.phase !== 'complete') {
+        UI.toast('Restore the active employee position before starting another order.');
+        return;
+      }
+      UI.state.ui.ledgerTrainingSession = {
+        entryId: entry.id,
+        orderId: entry.orderId || '',
+        playerId: String(entry.playerId || ''),
+        playerName: String(entry.playerName || ''),
+        requestedPosition: String(entry.requestedPosition || '').trim(),
+        total: opts.total === undefined ? totals.remaining : Utils.clamp(Utils.int(opts.total, 0), 1, totals.remaining),
+        dispatched: 0,
+        origin: opts.origin || 'ledger',
+        plannerDate: opts.plannerDate || '',
+        plannerStartIndex: Utils.int(opts.plannerStartIndex, 0),
+        currentPosition: String(opts.currentPosition || '').trim(),
+        originalPosition: String(opts.currentPosition || '').trim(),
+        originalRank: '',
+        targetRank: '',
+        positionChanged: false,
+        restored: false,
+        phase: 'prepare',
+        createdAt: Utils.nowIso(),
+        error: ''
+      };
+      UI.navigateTornTraining(UI.trainingPageUrl());
+      UI.renderLedgerTraining(`Training session prepared for ${entry.playerName || entry.playerId}. Review it, then prepare the requested position.`);
+    },
+
+    ledgerTrainingPositionContext(session) {
+      const active = session || UI.ledgerTrainingSession();
+      if (!active || !/^\d+$/.test(String(active.playerId || ''))) return null;
+      for (const win of UI.trainingWindowCandidates()) {
+        if (!UI.isTrainingEmployeesWindow(win)) continue;
+        const doc = win.document;
+        const select = doc.querySelector(`select.employee-rank[name="${active.playerId}rank"]`);
+        if (!select) continue;
+        const form = select.closest('form') || doc.querySelector('form[action*="companies.php"][action*="step=employees"][action*="update=true"]');
+        const submit = form
+          ? Array.from(form.querySelectorAll('button,input[type="submit"]')).find((node) => /submit\s+changes/i.test(String(node.textContent || node.value || '')))
+          : null;
+        const requested = UI.ledgerPositionKey(active.requestedPosition);
+        const options = Array.from(select.options || []);
+        const target = requested
+          ? options.find((option) => UI.ledgerPositionKey(option.textContent || option.label) === requested)
+          : options.find((option) => String(option.value) === String(select.value));
+        return { win, doc, select, form, submit, target, options };
+      }
+      return null;
+    },
+
+    stagePlannerPositionChange() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner') return;
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (!context) {
+        session.phase = 'error';
+        session.error = 'Open Torn company Employees, then use Try again.';
+        UI.navigateTornTraining(UI.trainingPageUrl());
+        UI.renderLedgerTraining();
+        return;
+      }
+      if (!context.target) {
+        session.phase = 'error';
+        session.error = `Torn does not offer the requested position “${session.requestedPosition}” for this company.`;
+        UI.renderLedgerTraining();
+        return;
+      }
+      const selected = context.options.find((option) => String(option.value) === String(context.select.value));
+      session.originalRank = session.originalRank || String(context.select.value || '');
+      session.originalPosition = session.originalPosition || String(selected && (selected.textContent || selected.label) || session.currentPosition || '').trim();
+      session.targetRank = String(context.target.value || '');
+      session.error = '';
+      if (!session.targetRank || session.targetRank === String(context.select.value || '')) {
+        session.phase = 'ready';
+        session.restored = true;
+        UI.renderLedgerTraining();
+        return;
+      }
+      if (!UI.setTornPositionValue(context, session.targetRank)) {
+        session.phase = 'error';
+        session.error = "Could not select the requested position in Torn's dropdown.";
+        UI.renderLedgerTraining();
+        return;
+      }
+      session.phase = 'position-staged';
+      session.restored = false;
+      Store.save(UI.state);
+      UI.renderLedgerTraining();
+    },
+
+    applyPlannerPositionChange() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner' || session.phase !== 'position-staged') return;
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (!context || !context.submit || !session.targetRank || String(context.select.value || '') !== String(session.targetRank)) {
+        session.phase = 'error';
+        session.error = 'The requested position is not selected in Torn. Use Try again before updating.';
+        UI.renderLedgerTraining();
+        return;
+      }
+      session.phase = 'position-verifying';
+      session.positionChanged = true;
+      session.restored = false;
+      session.error = '';
+      Store.save(UI.state);
+      if (!UI.clickTornNode(context.win, context.submit)) {
+        session.phase = 'error';
+        session.error = 'Torn rejected the position Update.';
+        UI.renderLedgerTraining();
+        return;
+      }
+      UI.renderLedgerTraining();
+      setTimeout(() => UI.verifyLedgerTrainingPosition(), 1400);
+    },
+
+    retryPlannerPositionChange() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner') return;
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (context && session.targetRank && String(context.select.value || '') === String(session.targetRank)) {
+        if (session.preflight) {
+          session.phase = 'position-verifying';
+          UI.verifyLedgerTrainingPosition();
+          return;
+        }
+        session.phase = 'ready';
+        session.error = '';
+        UI.renderLedgerTraining();
+        return;
+      }
+      session.phase = 'position-confirm';
+      session.error = '';
+      UI.renderLedgerTraining();
+    },
+
+    cancelPlannerPositionChange() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner') return;
+      if (session.positionChanged && !session.restored) {
+        session.phase = 'restore-prompt';
+        session.error = '';
+        UI.renderLedgerTraining();
+        return;
+      }
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (context && session.originalRank && String(context.select.value || '') !== String(session.originalRank)) {
+        UI.setTornPositionValue(context, session.originalRank);
+      }
+      const queue = UI.state.planner && UI.state.planner.trainingQueue;
+      if (session.preflight && queue && String(queue.date || '') === String(session.plannerDate || '')) {
+        queue.preflightStatus = 'paused';
+        queue.preflightError = 'The paid-position check was cancelled before training started.';
+      }
+      UI.state.ui.ledgerTrainingSession = null;
+      UI.renderLedgerTraining('Position change cancelled. No Torn update or train was submitted.');
+    },
+
+    setTornPositionValue(context, value) {
+      if (!context || !context.select) return false;
+      const select = context.select;
+      try {
+        const proto = context.win && context.win.HTMLSelectElement && context.win.HTMLSelectElement.prototype;
+        const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+        if (descriptor && descriptor.set) descriptor.set.call(select, String(value));
+        else select.value = String(value);
+        ['input', 'change'].forEach((type) => {
+          try { select.dispatchEvent(new context.win.Event(type, { bubbles: true })); } catch (error) {}
+        });
+        return String(select.value) === String(value);
+      } catch (error) {
+        return false;
+      }
+    },
+
+    prepareLedgerTrainingPosition() {
+      const session = UI.ledgerTrainingSession();
+      if (!session) return;
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (!context) {
+        session.phase = 'error';
+        session.error = 'Open Torn company Employees in this browser, then press Prepare again.';
+        UI.navigateTornTraining(UI.trainingPageUrl());
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      if (session.requestedPosition && !context.target) {
+        session.phase = 'error';
+        session.error = `Torn does not offer the requested position “${session.requestedPosition}” for this company.`;
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      session.originalRank = session.originalRank || String(context.select.value || '');
+      session.targetRank = String((context.target && context.target.value) || context.select.value || '');
+      session.error = '';
+      if (!session.targetRank || session.targetRank === session.originalRank) {
+        session.phase = 'ready';
+        session.restored = true;
+        UI.renderLedgerTraining('Position is ready. Press Train next once for each train.');
+        return;
+      }
+      if (!context.submit || !UI.setTornPositionValue(context, session.targetRank)) {
+        session.phase = 'error';
+        session.error = "Could not prepare Torn's employee position form.";
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      session.phase = 'position-verifying';
+      session.positionChanged = true;
+      session.restored = false;
+      Store.save(UI.state);
+      UI.clickTornNode(context.win, context.submit);
+      UI.renderLedgerTraining(`Submitted ${session.requestedPosition || 'the requested position'} to Torn; verifying before training.`);
+      setTimeout(() => UI.verifyLedgerTrainingPosition(), 1400);
+    },
+
+    verifyLedgerTrainingPosition() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.phase !== 'position-verifying') return;
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (context && String(context.select.value || '') === String(session.targetRank || '')) {
+        if (session.preflight) {
+          if (session.positionChanged && !session.restored) {
+            UI.rememberPlannerPositionRestore(session);
+            session.restorationDeferred = true;
+          }
+          const date = String(session.plannerDate || '');
+          const queue = UI.state.planner && UI.state.planner.trainingQueue;
+          if (queue && String(queue.date || '') === date) {
+            queue.preflightStatus = 'checking';
+            queue.preflightError = '';
+          }
+          UI.state.ui.ledgerTrainingSession = null;
+          Store.save(UI.state);
+          UI.renderLedgerTraining(`${session.requestedPosition || 'Requested position'} confirmed. Continuing the remaining paid-position checks before train 1.`);
+          UI.schedulePlannerPositionPreflight(date, 0);
+          return;
+        }
+        session.phase = 'ready';
+        session.error = '';
+        UI.renderLedgerTraining(session.origin === 'planner'
+          ? `${session.requestedPosition || 'Requested position'} confirmed. Use the queue + once per train.`
+          : `${session.requestedPosition || 'Requested position'} confirmed. Press Train next once per train.`);
+        return;
+      }
+      session.phase = 'error';
+      session.error = 'Torn did not confirm the requested position. Check the employee row before training.';
+      UI.renderLedgerTraining(session.error);
+    },
+
+    ledgerTrainNext() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.phase !== 'ready') return;
+      const target = { playerId: session.playerId, playerName: session.playerName };
+      const eligibility = Planner.slotEligibility(target, UI.state, session.plannerDate || Utils.todayInput());
+      if (!eligibility.eligible) {
+        session.phase = 'error';
+        session.error = eligibility.reason || 'The employee is no longer eligible for training.';
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      if (session.requestedPosition) {
+        const position = UI.ledgerTrainingPositionContext(session);
+        if (!position || !session.targetRank || String(position.select.value || '') !== String(session.targetRank || '')) {
+          const selected = position && position.options.find((option) => String(option.value) === String(position.select.value));
+          session.currentPosition = String(selected && (selected.textContent || selected.label) || session.currentPosition || '').trim();
+          session.phase = session.origin === 'planner' ? 'position-confirm' : 'error';
+          session.error = session.origin === 'planner'
+            ? `Torn changed ${session.playerName || session.playerId} back after ${Utils.int(session.dispatched, 0)} of ${Utils.int(session.total, 0)} queued trains. Select ${session.requestedPosition} again to continue; no train was sent.`
+            : `Training remains on hold because Torn no longer shows ${session.requestedPosition} as the employee's current position. Prepare and verify the position again.`;
+          UI.renderLedgerTraining(session.error);
+          return;
+        }
+      }
+      let prepared = null;
+      let plannerTarget = null;
+      if (session.origin === 'planner') {
+        prepared = UI.prepareTrainingQueue();
+        plannerTarget = UI.resolveTrainingSlot(UI.trainingQueueTarget(prepared));
+        if (!UI.plannerPositionSessionMatches(session, prepared, plannerTarget)) {
+          session.phase = 'error';
+          session.error = 'The planner queue changed while the position was being prepared. Restore the employee, rebuild the calendar, and try again.';
+          UI.renderLedgerTraining(session.error);
+          return;
+        }
+      }
+      const context = UI.trainingActionContext(target);
+      if (!context || !context.link) {
+        session.phase = 'error';
+        session.error = 'No enabled Torn Train control was found for this employee.';
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      if (!UI.clickTornNode(context.win, context.link)) {
+        session.phase = 'error';
+        session.error = 'Torn rejected the Train click.';
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      session.dispatched = Utils.clamp(Utils.int(session.dispatched, 0) + 1, 0, Utils.int(session.total, 0));
+      if (prepared && plannerTarget) UI.advanceTrainingQueue(prepared, plannerTarget);
+      session.phase = 'cooldown';
+      session.error = '';
+      UI.renderLedgerTraining(`One train dispatched for ${session.playerName || session.playerId}; waiting for Torn to update.`);
+      setTimeout(() => {
+        const current = UI.ledgerTrainingSession();
+        if (!current || current.entryId !== session.entryId || current.phase !== 'cooldown') return;
+        if (Utils.int(current.dispatched, 0) >= Utils.int(current.total, 0)) {
+          if (current.origin === 'planner' && current.positionChanged && !current.restored) {
+            UI.rememberPlannerPositionRestore(current);
+            current.restorationDeferred = true;
+            const queue = UI.state.planner.trainingQueue;
+            if (queue && Utils.int(queue.activeIndex, 0) >= (queue.slots || []).length
+              && UI.promptPlannerPositionRestores(current.plannerDate)) {
+              UI.renderLedgerTraining();
+            } else {
+              current.phase = 'complete';
+              current.completedAt = Utils.nowIso();
+              UI.renderLedgerTraining('Queued the original position for restoration after the full training queue.');
+            }
+          } else if (current.positionChanged && !current.restored) {
+            current.phase = 'restore-prompt';
+            UI.renderLedgerTraining();
+          } else {
+            current.phase = 'complete';
+            current.completedAt = Utils.nowIso();
+            UI.renderLedgerTraining();
+          }
+        }
+        else {
+          current.phase = 'ready';
+          UI.renderLedgerTraining();
+        }
+      }, 1400);
+    },
+
+    restorePlannerPositions() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner' || !String(session.phase || '').startsWith('queue-restore')) return;
+      const pending = UI.pendingPlannerPositionRestores(session.plannerDate);
+      if (!pending.length) {
+        session.restored = true;
+        session.restorationDeferred = false;
+        session.phase = 'complete';
+        session.completedAt = Utils.nowIso();
+        UI.renderLedgerTraining('All changed employee positions are already back at their originals.');
+        return;
+      }
+      const submits = new Map();
+      const failures = [];
+      pending.forEach((row) => {
+        const context = UI.ledgerTrainingPositionContext({ playerId: row.playerId, requestedPosition: '' });
+        const original = context && context.options.find((option) => String(option.value) === String(row.originalRank || ''));
+        if (!context || !original) {
+          failures.push(row.playerName || row.playerId || 'Unknown employee');
+          return;
+        }
+        if (String(context.select.value || '') === String(row.originalRank || '')) {
+          row.restored = true;
+          return;
+        }
+        if (!context.submit || !UI.setTornPositionValue(context, row.originalRank)) {
+          failures.push(row.playerName || row.playerId || 'Unknown employee');
+          return;
+        }
+        submits.set(context.submit, context.win);
+      });
+      if (!submits.size) {
+        if (!failures.length) {
+          session.restored = true;
+          session.restorationDeferred = false;
+          session.phase = 'complete';
+          session.completedAt = Utils.nowIso();
+          session.error = '';
+          UI.renderLedgerTraining('All original employee positions are confirmed.');
+          return;
+        }
+        session.phase = 'queue-restore-error';
+        session.error = `Could not find the original Torn position controls for: ${failures.join(', ')}.`;
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      session.phase = 'queue-restore-verifying';
+      session.error = failures.length ? `Still waiting for: ${failures.join(', ')}.` : '';
+      Store.save(UI.state);
+      submits.forEach((win, submit) => UI.clickTornNode(win, submit));
+      UI.renderLedgerTraining('Submitted all available original employee positions to Torn; verifying the queue restore.');
+      setTimeout(() => UI.verifyPlannerPositionRestores(), 1400);
+    },
+
+    verifyPlannerPositionRestores() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.phase !== 'queue-restore-verifying') return;
+      const unresolved = [];
+      UI.pendingPlannerPositionRestores(session.plannerDate).forEach((row) => {
+        const context = UI.ledgerTrainingPositionContext({ playerId: row.playerId, requestedPosition: '' });
+        if (context && String(context.select.value || '') === String(row.originalRank || '')) row.restored = true;
+        else unresolved.push(row.playerName || row.playerId || 'Unknown employee');
+      });
+      if (!unresolved.length) {
+        session.restored = true;
+        session.restorationDeferred = false;
+        session.phase = 'complete';
+        session.completedAt = Utils.nowIso();
+        session.error = '';
+        UI.renderLedgerTraining('All changed employees were restored to their original positions.');
+        return;
+      }
+      session.phase = 'queue-restore-error';
+      session.error = `Torn did not confirm the original position for: ${unresolved.join(', ')}.`;
+      UI.renderLedgerTraining(session.error);
+    },
+
+    keepPlannerPositions() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.origin !== 'planner' || !String(session.phase || '').startsWith('queue-restore')) return;
+      UI.pendingPlannerPositionRestores(session.plannerDate).forEach((row) => { row.restoreDeclined = true; });
+      session.restoreDeclined = true;
+      session.restorationDeferred = false;
+      session.phase = 'complete';
+      session.completedAt = Utils.nowIso();
+      session.error = '';
+      UI.renderLedgerTraining('Current employee positions kept by choice.');
+    },
+
+    keepLedgerTrainingPosition() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || !['restore-prompt', 'restore-error'].includes(session.phase)) return;
+      session.restoreDeclined = true;
+      session.phase = 'complete';
+      session.completedAt = Utils.nowIso();
+      session.error = '';
+      UI.renderLedgerTraining(`${session.requestedPosition || 'Requested position'} kept for ${session.playerName || session.playerId}.`);
+    },
+
+    restoreLedgerTrainingPosition() {
+      const session = UI.ledgerTrainingSession();
+      if (!session) return;
+      if (!session.positionChanged || !session.originalRank || session.originalRank === session.targetRank) {
+        session.restored = true;
+        session.phase = 'complete';
+        session.completedAt = Utils.nowIso();
+        UI.renderLedgerTraining('Training actions dispatched. Sync order history to confirm them in the ledger.');
+        return;
+      }
+      const context = UI.ledgerTrainingPositionContext(session);
+      const original = context && context.options.find((option) => String(option.value) === String(session.originalRank));
+      if (!context || !original || !context.submit || !UI.setTornPositionValue(context, session.originalRank)) {
+        session.phase = 'restore-error';
+        session.error = 'Could not restore the original position automatically. Restore it in Torn before closing this session.';
+        UI.renderLedgerTraining(session.error);
+        return;
+      }
+      session.phase = 'restore-verifying';
+      session.error = '';
+      Store.save(UI.state);
+      UI.clickTornNode(context.win, context.submit);
+      UI.renderLedgerTraining('Submitted the original employee position to Torn; verifying the restore.');
+      setTimeout(() => UI.verifyLedgerTrainingRestore(), 1400);
+    },
+
+    verifyLedgerTrainingRestore() {
+      const session = UI.ledgerTrainingSession();
+      if (!session || session.phase !== 'restore-verifying') return;
+      const context = UI.ledgerTrainingPositionContext(session);
+      if (context && String(context.select.value || '') === String(session.originalRank || '')) {
+        session.restored = true;
+        session.phase = 'complete';
+        session.completedAt = Utils.nowIso();
+        session.error = '';
+        UI.renderLedgerTraining('Original position restored. Sync order history to confirm the dispatched trains.');
+        return;
+      }
+      session.phase = 'restore-error';
+      session.error = 'Torn did not confirm the original position. Restore it manually before closing this session.';
+      UI.renderLedgerTraining(session.error);
+    },
+
+    dismissLedgerTraining() {
+      const session = UI.ledgerTrainingSession();
+      if (!session) return;
+      if (String(session.phase || '').startsWith('queue-restore')) {
+        UI.toast('Restore all original positions, or explicitly keep the current positions, before closing this queue.');
+        return;
+      }
+      if (session.origin === 'planner' && session.phase !== 'complete') {
+        UI.cancelPlannerPositionChange();
+        return;
+      }
+      if (session.positionChanged && !session.restored && session.phase !== 'complete') {
+        UI.restoreLedgerTrainingPosition();
+        return;
+      }
+      UI.state.ui.ledgerTrainingSession = null;
+      UI.renderLedgerTraining();
+    },
+
+    ledgerRowElement(id) {
+      const root = UI.currentRoot();
+      if (!root || !root.querySelectorAll) return null;
+      return Array.from(root.querySelectorAll('[data-ledger-row]'))
+        .find((row) => String(row.dataset.ledgerRow || '') === String(id || '')) || null;
+    },
+
+    refreshLedgerRow(id) {
+      const row = UI.ledgerRowElement(id);
+      const entry = (UI.state.ledger || []).find((item) => String(item.id || '') === String(id || ''));
+      if (!row || !entry) return false;
+      const visibleIndex = row.cells && row.cells[0]
+        ? Math.max(0, Utils.int(row.cells[0].textContent, 1) - 1)
+        : 0;
+      row.outerHTML = UI.ledgerRow(entry, visibleIndex);
+      return true;
+    },
+
+    startLedgerInstructionEdit(id) {
+      const entry = (UI.state.ledger || []).find((item) => String(item.id || '') === String(id || ''));
+      if (!entry) return false;
+      const previousId = String(UI.state.ui.editLedgerId || '');
+      UI.state.ui.editLedgerId = String(entry.id || '');
+      if (previousId && previousId !== UI.state.ui.editLedgerId) UI.refreshLedgerRow(previousId);
+      UI.refreshLedgerRow(entry.id);
+      const row = UI.ledgerRowElement(entry.id);
+      const firstField = row && row.querySelector && row.querySelector('[data-ledger-edit-field]');
+      if (firstField && typeof firstField.focus === 'function') firstField.focus();
+      return true;
+    },
+
+    cancelLedgerInstructionEdit(id) {
+      const entryId = String(id || UI.state.ui.editLedgerId || '');
+      if (!entryId) return false;
+      if (String(UI.state.ui.editLedgerId || '') === entryId) UI.state.ui.editLedgerId = '';
+      UI.refreshLedgerRow(entryId);
+      return true;
+    },
+
+    saveLedgerInstructionEdit(id, values) {
+      const entry = (UI.state.ledger || []).find((item) => String(item.id || '') === String(id || ''));
+      if (!entry) return false;
+      let draft = values && typeof values === 'object' && !Array.isArray(values) ? values : null;
+      if (!draft) {
+        const row = UI.ledgerRowElement(entry.id);
+        if (!row || !row.querySelector) return false;
+        const value = (name) => {
+          const field = row.querySelector(`[data-ledger-edit-field="${name}"]`);
+          return field ? field.value : entry[name];
+        };
+        draft = {
+          primaryStat: value('primaryStat'),
+          secondaryStat: value('secondaryStat'),
+          comment: value('comment'),
+          requestedPosition: value('requestedPosition')
+        };
+      }
+      const primaryStat = UI.trainingStatKey(Object.prototype.hasOwnProperty.call(draft, 'primaryStat') ? draft.primaryStat : entry.primaryStat);
+      const secondaryStat = UI.trainingStatKey(Object.prototype.hasOwnProperty.call(draft, 'secondaryStat') ? draft.secondaryStat : entry.secondaryStat);
+      if (primaryStat && secondaryStat && primaryStat === secondaryStat) {
+        UI.toast('Primary and secondary training stats must be different.');
+        return false;
+      }
+      entry.primaryStat = primaryStat;
+      entry.secondaryStat = secondaryStat;
+      entry.comment = String(Object.prototype.hasOwnProperty.call(draft, 'comment') ? draft.comment : entry.comment || '').trim().slice(0, 500);
+      entry.requestedPosition = String(Object.prototype.hasOwnProperty.call(draft, 'requestedPosition') ? draft.requestedPosition : entry.requestedPosition || '').trim().slice(0, 120);
+      entry.updatedAt = Utils.nowIso();
+      const savedOverride = !Store.ledgerIsManual(entry) && Store.saveTrainingOrderInstructionOverride(UI.state, entry);
+      UI.state.ui.editLedgerId = '';
+      UI.recordLedgerPending();
+      UI.scheduleLedgerCloudSave(100);
+      Store.save(UI.state);
+      if (savedOverride) UI.scheduleSettingsCloudSave(250);
+      UI.scheduleWorkspaceMirrorSave('ledger-instructions', 1800);
+      UI.refreshLedgerRow(entry.id);
+      UI.toast(`Training instructions updated for ${entry.orderId || entry.playerName || 'order'}.`);
+      return true;
+    },
+
     deleteLedger(id) {
+      const removed = UI.state.ledger.find((entry) => entry.id === id);
+      if (!removed) return;
+      const dismissedImportedOrder = Store.dismissTrainingOrder(UI.state, removed);
+      const removedInstructionOverride = Store.removeTrainingOrderInstructionOverride(UI.state, removed);
+      if (String(UI.state.ui.editLedgerId || '') === String(id || '')) UI.state.ui.editLedgerId = '';
       UI.state.ledger = UI.state.ledger.filter((entry) => entry.id !== id);
       Planner.build(UI.state);
       UI.recordLedgerPending();
       UI.scheduleLedgerCloudSave(100);
-      UI.saveRender('Ledger entry deleted.');
+      UI.removeLedgerRow(id);
+      UI.updateLedgerSummary();
+      Store.save(UI.state);
+      Store.updateSyncCache(UI.state, ['trainingLog', 'planner']);
+      if (dismissedImportedOrder || removedInstructionOverride) UI.scheduleSettingsCloudSave(250);
+      UI.scheduleWorkspaceMirrorSave('ledger-delete', 1800);
+      UI.toast(`Training order ${removed.orderId || ''} deleted.`.trim());
     },
 
     useTrain(id) {
@@ -12572,6 +17001,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.orderId || '').localeCompare(String(b.orderId || '')))[0] || clicked;
       const totals = Ledger.totals(entry, UI.state.settings);
       entry.usedTrains = Math.min(totals.totalTrains, totals.usedTrains + 1);
+      entry.manualUsedTrains = entry.usedTrains;
       entry.done = entry.usedTrains >= totals.totalTrains;
       entry.updatedAt = Utils.nowIso();
       Planner.build(UI.state);
@@ -12581,6 +17011,15 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
 
     buildPlanner() {
+      const positionSession = UI.ledgerTrainingSession();
+      if (positionSession && positionSession.origin === 'planner' && positionSession.phase !== 'complete') {
+        UI.toast('Finish or cancel the active position prompt before rebuilding the planner queue.');
+        return;
+      }
+      if (UI.pendingPlannerPositionRestores().length) {
+        UI.toast('Finish the locked training queue and restore its changed employee positions before rebuilding the calendar.');
+        return;
+      }
       const requested = UI.state.planner.mode;
       Planner.build(UI.state);
       const prepared = UI.prepareTrainingQueue({ force: true });
@@ -12592,9 +17031,24 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         : queuedMessage);
     },
 
+    buildTodayPlanner() {
+      UI.state.planner.startDate = Utils.todayInput();
+      UI.buildPlanner();
+    },
+
     resetPlannerDay(day) {
       const date = Utils.dateInput(day);
       if (!date) return;
+      const positionSession = UI.ledgerTrainingSession();
+      if (positionSession && positionSession.origin === 'planner' && positionSession.phase !== 'complete'
+        && String(positionSession.plannerDate || '') === date) {
+        UI.toast('Finish or cancel the active position prompt before resetting this queue.');
+        return;
+      }
+      if (UI.pendingPlannerPositionRestores(date).length) {
+        UI.toast('Restore the changed employee positions before resetting this queue.');
+        return;
+      }
       UI.state.planner.manualSlots = UI.state.planner.manualSlots || {};
       Object.keys(UI.state.planner.manualSlots).forEach((key) => {
         if (key.startsWith(`${date}:`)) delete UI.state.planner.manualSlots[key];
@@ -12613,6 +17067,118 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return 'https://www.torn.com/companies.php?step=your&type=1#/train=&option=employees';
     },
 
+    positionSafeQueueOrder(slots) {
+      const groups = [];
+      const paidGroups = new Map();
+      (Array.isArray(slots) ? slots : []).forEach((slot) => {
+        const entryId = String(slot && slot.entryId || '').trim();
+        if (String(slot && slot.type || '').toLowerCase() === 'paid' && entryId) {
+          const key = `paid:${entryId}`;
+          if (!paidGroups.has(key)) {
+            const group = [];
+            paidGroups.set(key, group);
+            groups.push(group);
+          }
+          paidGroups.get(key).push(slot);
+          return;
+        }
+        groups.push([slot]);
+      });
+      return groups.flat();
+    },
+
+    plannerPositionPreflightTargets(queue) {
+      const seen = new Set();
+      const targets = [];
+      (queue && Array.isArray(queue.slots) ? queue.slots : []).forEach((slot, queueIndex) => {
+        if (!slot || String(slot.type || '').toLowerCase() !== 'paid') return;
+        const target = UI.resolveTrainingSlot(Object.assign({}, slot, { queueIndex, queueLength: queue.slots.length }));
+        const key = String(target && (target.playerId || target.identity) || '').trim()
+          || Company.nameKey(target && target.playerName || '');
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        targets.push(target);
+      });
+      return targets;
+    },
+
+    runPlannerPositionPreflight(date) {
+      const queue = UI.state.planner && UI.state.planner.trainingQueue;
+      if (!queue || !queue.lockedAt || String(queue.date || '') !== String(date || '')) return { ready: false, stopped: true };
+      const activeSession = UI.ledgerTrainingSession();
+      if (activeSession && activeSession.origin === 'planner' && activeSession.preflight && activeSession.phase === 'complete') {
+        UI.state.ui.ledgerTrainingSession = null;
+      } else if (activeSession && activeSession.origin === 'planner' && activeSession.phase !== 'complete') {
+        queue.preflightStatus = activeSession.preflight ? 'action-required' : (queue.preflightStatus || 'paused');
+        return { ready: false, actionRequired: true };
+      }
+      queue.preflightStatus = 'checking';
+      queue.preflightError = '';
+      const targets = UI.plannerPositionPreflightTargets(queue);
+      for (let index = 0; index < targets.length; index += 1) {
+        const target = targets[index];
+        const details = UI.trainingPositionRequirement(target);
+        if (details && details.blocked) {
+          queue.preflightStatus = 'error';
+          queue.preflightError = details.reason || 'A paid order could not be linked safely.';
+          UI.renderLedgerTraining(queue.preflightError);
+          return { ready: false, error: queue.preflightError };
+        }
+        if (!details) continue;
+        if (!details.live || !details.live.select) return { ready: false, waiting: true };
+        if (!details.matches) {
+          UI.startPlannerPositionTraining(queue, target, details);
+          const session = UI.ledgerTrainingSession();
+          if (session) {
+            session.preflight = true;
+            session.preflightIndex = index;
+            session.preflightTotal = targets.length;
+          }
+          queue.preflightStatus = 'action-required';
+          queue.preflightError = '';
+          Store.save(UI.state);
+          UI.renderLedgerTraining(`${target.playerName || target.playerId} needs ${details.requestedPosition} before the queue starts.`);
+          return { ready: false, actionRequired: true, target, details };
+        }
+      }
+      queue.preflightStatus = 'ready';
+      queue.preflightError = '';
+      queue.preflightCheckedAt = Utils.nowIso();
+      Store.save(UI.state);
+      UI.renderLedgerTraining('Every paid position is confirmed. The queue is ready to start.');
+      return { ready: true, checked: targets.length };
+    },
+
+    schedulePlannerPositionPreflight(date, attempt) {
+      const retry = Math.max(0, Utils.int(attempt, 0));
+      setTimeout(() => {
+        const result = UI.runPlannerPositionPreflight(date);
+        if (!result || !result.waiting) return;
+        if (retry < 10) {
+          UI.schedulePlannerPositionPreflight(date, retry + 1);
+          return;
+        }
+        const queue = UI.state.planner && UI.state.planner.trainingQueue;
+        if (!queue || String(queue.date || '') !== String(date || '')) return;
+        queue.preflightStatus = 'error';
+        queue.preflightError = 'Torn Employees did not expose every paid employee position. Keep that tab open and use » to retry.';
+        Store.save(UI.state);
+        UI.renderLedgerTraining(queue.preflightError);
+      }, retry ? 500 : 350);
+    },
+
+    normaliseTrainingQueueSlots(slots) {
+      return (Array.isArray(slots) ? slots : []).map((slot) => ({
+        identity: slot.identity || Company.resolveIdentity({ id: slot.playerId, name: slot.playerName }, UI.state),
+        entryId: slot.entryId || '',
+        playerId: slot.playerId || '',
+        playerName: slot.playerName || '',
+        requestedPosition: slot.requestedPosition || '',
+        role: slot.role || '',
+        type: slot.type || ''
+      }));
+    },
+
     prepareTrainingQueue(options) {
       const opts = options || {};
       const queue = UI.plannerTrainingQueue();
@@ -12620,22 +17186,30 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const oldQueue = UI.state.planner.trainingQueue || {};
       if (!opts.force && oldQueue.date === queue.date && Array.isArray(oldQueue.slots) && oldQueue.slots.length && !oldQueue.completedAt) {
         oldQueue.activeIndex = Utils.clamp(Utils.int(oldQueue.activeIndex, 0), 0, oldQueue.slots.length);
+        if (opts.lock && !oldQueue.lockedAt) {
+          oldQueue.slots = UI.positionSafeQueueOrder(UI.normaliseTrainingQueueSlots(queue.slots));
+          oldQueue.activeIndex = Utils.clamp(Utils.int(oldQueue.activeIndex, 0), 0, oldQueue.slots.length);
+          oldQueue.lockedAt = Utils.nowIso();
+        }
+        if (opts.preflight && oldQueue.lockedAt && oldQueue.preflightStatus !== 'ready') {
+          oldQueue.preflightStatus = 'pending';
+          oldQueue.preflightError = '';
+        }
         UI.state.planner.trainingQueue = oldQueue;
         return oldQueue;
       }
       const sameDay = oldQueue.date === queue.date && Array.isArray(oldQueue.slots);
       const activeIndex = sameDay ? Utils.clamp(Utils.int(oldQueue.activeIndex, 0), 0, queue.slots.length) : 0;
+      const slots = UI.normaliseTrainingQueueSlots(queue.slots);
       UI.state.planner.trainingQueue = {
         date: queue.date,
         at: Utils.nowIso(),
         activeIndex,
-        slots: queue.slots.map((slot) => ({
-          identity: slot.identity || Company.resolveIdentity({ id: slot.playerId, name: slot.playerName }, UI.state),
-          playerId: slot.playerId || '',
-          playerName: slot.playerName || '',
-          role: slot.role || '',
-          type: slot.type || ''
-        }))
+        lockedAt: opts.lock ? Utils.nowIso() : '',
+        preflightStatus: opts.preflight ? 'pending' : (opts.lock ? 'ready' : ''),
+        preflightError: '',
+        preflightCheckedAt: '',
+        slots: opts.lock ? UI.positionSafeQueueOrder(slots) : slots
       };
       return UI.state.planner.trainingQueue;
     },
@@ -12757,6 +17331,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     },
 
     openTrainingQueuePage() {
+      const positionSession = UI.ledgerTrainingSession();
+      if (positionSession && positionSession.origin === 'planner' && positionSession.phase !== 'complete') {
+        UI.toast('The current queue is still on a position prompt. Resolve it before locking another queue.');
+        UI.navigateTornTraining(UI.trainingPageUrl());
+        return;
+      }
       const queue = UI.plannerTrainingQueue();
       if (!queue || !queue.slots.length) {
         UI.toast('Build a planner queue before starting training.');
@@ -12766,11 +17346,13 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.toast('Return to the Torn company page before starting training.');
         return;
       }
-      const prepared = UI.prepareTrainingQueue();
+      const prepared = UI.prepareTrainingQueue({ lock: true, preflight: true });
       Store.updateSyncCache(UI.state, 'planner');
       Store.save(UI.state);
-      UI.toast(`Prepared ${prepared.slots.length} train${prepared.slots.length === 1 ? '' : 's'} for ${Utils.dateShort(prepared.date)}.`);
+      UI.renderLedgerTraining();
+      UI.toast(`Locked ${prepared.slots.length} train${prepared.slots.length === 1 ? '' : 's'} for ${Utils.dateShort(prepared.date)}. Checking every paid position before train 1.`);
       UI.navigateTornTraining(UI.trainingPageUrl());
+      UI.schedulePlannerPositionPreflight(prepared.date, 0);
     },
 
     openStockPage() {
@@ -12905,11 +17487,53 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.toast(`No Torn user ID detected for ${target && target.playerName ? target.playerName : 'the active queue member'}. Sync employees first.`);
         return;
       }
+      const eligibility = Planner.slotEligibility(target, UI.state, prepared.date || Utils.todayInput());
+      if (!eligibility.eligible) {
+        Planner.build(UI.state);
+        const refreshed = UI.prepareTrainingQueue({ force: true });
+        if (!refreshed) UI.state.planner.trainingQueue = null;
+        UI.saveRender(`${target.playerName || target.playerId} was removed from the active queue. ${eligibility.reason || 'The employee is not currently eligible for training.'}`);
+        return;
+      }
+      if (!prepared.lockedAt) {
+        UI.toast('Click » first to lock this queue and open Torn Employees before using +.');
+        return;
+      }
+      const preflightRequired = prepared.preflightStatus
+        ? prepared.preflightStatus !== 'ready'
+        : Utils.int(prepared.activeIndex, 0) === 0;
+      if (preflightRequired) {
+        UI.toast('Finish the paid-position check before sending train 1. Use » to reopen Torn Employees and retry the check.');
+        return;
+      }
       prepared.slots[target.queueIndex] = Object.assign({}, prepared.slots[target.queueIndex], {
+        entryId: target.entryId || prepared.slots[target.queueIndex].entryId || '',
         playerId: target.playerId,
-        playerName: target.playerName || prepared.slots[target.queueIndex].playerName
+        playerName: target.playerName || prepared.slots[target.queueIndex].playerName,
+        requestedPosition: target.requestedPosition || prepared.slots[target.queueIndex].requestedPosition || ''
       });
       UI.state.planner.trainingQueue = prepared;
+      const activePositionSession = UI.ledgerTrainingSession();
+      if (activePositionSession && activePositionSession.origin === 'planner') {
+        if (UI.plannerPositionSessionMatches(activePositionSession, prepared, target)) {
+          if (activePositionSession.phase === 'ready') UI.ledgerTrainNext();
+          else UI.toast('This train is on position hold. Finish the safety panel before trying the Train action again.');
+          return;
+        }
+        if (activePositionSession.positionChanged && !activePositionSession.restored && activePositionSession.phase !== 'complete') {
+          UI.toast('Restore the employee from the active position session before continuing the planner queue.');
+          return;
+        }
+      }
+      const positionRequirement = UI.trainingPositionRequirement(target);
+      if (positionRequirement && positionRequirement.blocked) {
+        UI.saveRender(positionRequirement.reason);
+        return;
+      }
+      if (positionRequirement && !positionRequirement.matches) {
+        UI.startPlannerPositionTraining(prepared, target, positionRequirement);
+        return;
+      }
       Store.save(UI.state);
       const context = UI.trainingActionContext(target);
       if (!context || !context.link) {
@@ -12917,16 +17541,17 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.saveRender(`Opened the Employees tab for ${target.playerName || target.playerId}. Press + again once Torn shows the train control.`);
         return;
       }
-      const queueComplete = UI.advanceTrainingQueue(prepared, target);
-      Store.save(UI.state);
-      const message = queueComplete
-        ? `Clicked Torn Train for ${target.playerName || target.playerId}. Queue complete; local training log refreshed. Use Settings sync center for Business, Latest News, and Employees when ready.`
-        : `Clicked Torn Train for ${target.playerName || target.playerId}.`;
-      const href = context.link.href || (context.row && context.row.querySelector('a.train-action[href*="trainemp2"]') ? context.row.querySelector('a.train-action[href*="trainemp2"]').href : '');
       try { if (context.win && context.win.focus) context.win.focus(); } catch (error) {}
       if (!UI.clickTornNode(context.win, context.link)) {
-        try { context.win.location.href = href; } catch (fallbackError) {}
+        UI.saveRender(`Torn did not accept the Train action for ${target.playerName || target.playerId}. The locked queue was not advanced.`);
+        return;
       }
+      const queueComplete = UI.advanceTrainingQueue(prepared, target);
+      const restorePrompt = queueComplete && UI.promptPlannerPositionRestores(prepared.date);
+      Store.save(UI.state);
+      const message = queueComplete
+        ? `Clicked Torn Train for ${target.playerName || target.playerId}. Queue complete; local training log refreshed.${restorePrompt ? ' Restore the changed employee positions before starting another queue.' : ' Use Settings sync center for Business, Latest News, and Employees when ready.'}`
+        : `Clicked Torn Train for ${target.playerName || target.playerId}.`;
       UI.saveRender(message);
     },
 
@@ -13235,6 +17860,252 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       });
     },
 
+    async syncTestimonials(options) {
+      const syncId = 'testimonials';
+      const older = !!(options && options.older);
+      UI.captureSettingsInputs(UI.currentRoot());
+      if (UI.apiKeyMissing()) {
+        UI.toast('Add an API key first.');
+        return { ok: false, message: 'API key is missing.' };
+      }
+      const current = Store.normaliseTestimonials(UI.state.testimonials);
+      if (older && !current.nextUrl) {
+        const message = 'No older testimonial pages remain.';
+        UI.toast(message);
+        return { ok: true, message, added: 0 };
+      }
+      UI.beginSync(syncId, older ? 'Load older testimonials' : 'Sync testimonials');
+      try {
+        UI.syncStep(syncId, older ? 'Requesting the next saved forum page from Torn.' : 'Requesting the latest 20 forum posts from Torn.', 20);
+        const data = older
+          ? await ApiClient.forumPosts(APP.testimonialThreadId, UI.state.settings.apiKey, { nextUrl: current.nextUrl })
+          : await ApiClient.forumPosts(APP.testimonialThreadId, UI.state.settings.apiKey, { striptags: 'true' });
+        if (!data || !Array.isArray(data.posts)) throw new Error('Torn did not return a forum posts list.');
+        UI.syncStep(syncId, 'Filtering the project owner and merging replies by post ID.', 62);
+        const incoming = Store.normaliseTestimonialPosts(data.posts);
+        const posts = Store.mergeTestimonialPosts(current.posts, incoming);
+        const pageNextUrl = ApiClient.safeNextLink(data);
+        if (ApiClient.nextLink(data) && !pageNextUrl) throw new Error('Torn returned an unsupported forum pagination link.');
+        // A fresh first page can shift every offset after new replies arrive, so restart its cursor chain.
+        const nextUrl = pageNextUrl;
+        UI.state.testimonials = Store.normaliseTestimonials({
+          threadId: APP.testimonialThreadId,
+          posts,
+          lastSynced: Utils.nowIso(),
+          nextUrl
+        });
+        Store.save(UI.state);
+        const added = posts.length - current.posts.length;
+        const excluded = data.posts.filter((row) => String(row && row.author && row.author.id || '') === APP.ownerUserId).length;
+        const message = `${older ? 'Older testimonials loaded' : 'Testimonials synced'}: ${added} new public repl${added === 1 ? 'y' : 'ies'} stored.${excluded ? ` ${excluded} MoDuL post${excluded === 1 ? '' : 's'} excluded.` : ''}${nextUrl ? ' More forum pages are available.' : ' No older page remains.'}`;
+        UI.saveRender(message);
+        UI.finishSync(syncId, message);
+        return { ok: true, message, added, excluded, nextUrl };
+      } catch (error) {
+        UI.failSync(syncId, error);
+        const message = `Testimonials were not synced: ${error && error.message ? error.message : error}. Saved replies were kept.`;
+        UI.toast(message);
+        return { ok: false, message };
+      }
+    },
+
+    async fetchCompanyWageHistory(options) {
+      const syncId = options && options.syncId || 'staff-history';
+      const state = UI.state;
+      const companyId = String(state.settings.companyId || state.company.profile.id || '');
+      const userId = String(state.settings.userId || '');
+      if (!companyId || !userId) throw new Error('Sync Business Profile before retrieving wage history.');
+      const previous = state.company.staffLogSync && state.company.staffLogSync.wageHistory || {};
+      const reusable = previous.companyId === companyId && previous.userId === userId && Array.isArray(previous.events);
+      const from = previous.complete === true && reusable
+        ? Math.max(0, Utils.num(previous.through, 0) - 1) : 0;
+      const through = Math.floor(Date.now() / 1000);
+      // Retain events even for staff not yet present in the local roster.
+      const actions = new Map((reusable ? previous.events : []).map((action) => [action.id, action]));
+      const seen = new Set();
+      const seenRows = new Set();
+      const seenPages = new Set();
+      let nextUrl = '';
+      let pages = 0;
+      const maxPages = 1000;
+      do {
+        UI.syncStep(syncId, `Reading Torn logs Hire and Wage change, history page ${pages + 1}${from ? ' (new changes)' : ' (back to joining dates)'}.`, Math.min(85, 25 + pages));
+        const data = nextUrl ? await ApiClient.requestV2Url(nextUrl, state.settings.apiKey)
+          : await ApiClient.companyLog('6242,6265', state.settings.apiKey, Object.assign({sort:'DESC', limit:100, to:through}, from ? {from} : {}));
+        if (UI.state !== state || String(state.settings.companyId || state.company.profile.id || '') !== companyId || String(state.settings.userId || '') !== userId) throw new Error('Company or account changed during wage sync. Please sync again.');
+        if (!data || data.error || !data.log || typeof data.log !== 'object') throw new Error('Torn did not return hire/wage logs. Existing history was kept.');
+        const rawRows = Timeline.userLogRows(data);
+        const pageSignature = rawRows.map(([rowId, row]) => String(row && (row.id || row.log_id) || rowId)).join('|');
+        const repeatedPage = seenPages.has(pageSignature);
+        seenPages.add(pageSignature);
+        let newRowCount = 0;
+        for (const [rowId, row] of rawRows) {
+          const rowKey = String(row && (row.id || row.log_id) || rowId);
+          if (!seenRows.has(rowKey)) {
+            seenRows.add(rowKey);
+            newRowCount += 1;
+          }
+          const kind = Utils.int(row && row.details && row.details.id, 0);
+          const value = row && row.data || {};
+          if (![6242, 6265].includes(kind) || !Utils.int(row.timestamp, 0) || !value.company || !(value.receiver || value.employee) || (kind === 6265 && (Utils.num(value.previous_wage, null) === null || Utils.num(value.new_wage, null) === null || Utils.num(value.previous_wage, 0) < 0 || Utils.num(value.new_wage, 0) < 0))) throw new Error('A hire/wage log is incomplete. History has not been marked complete.');
+        }
+        Timeline.staffActionsFromUserLog(data, {}, state).forEach((action) => {
+          if (action.timestamp >= from && action.timestamp <= through) actions.set(action.id, action);
+        });
+        pages += 1;
+        const rawNext = ApiClient.nextLink(data);
+        nextUrl = ApiClient.userLogNextLink(data);
+        if (rawNext && !nextUrl) throw new Error('Unsupported hire/wage pagination link.');
+        if (nextUrl) {
+          const url = new URL(nextUrl);
+          if (url.protocol !== 'https:' || url.pathname.replace(/\/$/, '') !== '/v2/user/log' || url.searchParams.has('target') || String(url.searchParams.get('log') || '').split(',').sort().join(',') !== '6242,6265') throw new Error('Unexpected hire/wage history endpoint.');
+          if (repeatedPage || (rawRows.length && !newRowCount)) throw new Error('Torn repeated an empty or unchanged hire/wage history page. Existing history was kept.');
+          if (pages >= maxPages) throw new Error(`Hire/wage history exceeded the ${maxPages}-page safety limit. Existing history was kept.`);
+          if (from) url.searchParams.set('from', String(from));
+          nextUrl = url.toString();
+          if (seen.has(nextUrl)) throw new Error('Torn repeated a hire/wage history cursor. Existing history was kept.');
+          seen.add(nextUrl);
+        }
+      } while (nextUrl);
+      const events = Array.from(actions.values()).sort((a, b) => a.timestamp - b.timestamp);
+      return { actions: events, coverage: {complete:true, companyId, userId, through, pages, events} };
+    },
+
+    async syncCompanyStaffLogs(options) {
+      const opts = options || {};
+      const embedded = opts.embedded === true;
+      const syncId = opts.syncId || 'staff-history';
+      if (UI.apiKeyMissing()) return { ok: false, message: 'Add an API key first.' };
+      const state = UI.state;
+      const scope = `${state.settings.companyId}:${state.settings.userId}`;
+      if (!embedded) UI.beginSync(syncId, 'Sync staff history');
+      try {
+        UI.syncStep(syncId, 'Requesting Torn logs: Training, Wage change, and Role change.', 20);
+        const data = await ApiClient.companyLog('6263,6265,6267', UI.state.settings.apiKey, { sort: 'DESC', limit: 100 });
+        if (UI.state !== state || `${state.settings.companyId}:${state.settings.userId}` !== scope) throw new Error('Company or account changed during staff sync.');
+        if (!data || data.error || !data.log || typeof data.log !== 'object') throw new Error('Torn did not return staff logs. Existing history was kept.');
+        const wageHistory = await UI.fetchCompanyWageHistory({ syncId });
+        const actions = Timeline.staffActionsFromUserLog(data, {}, UI.state).filter((action) => action.type !== 'wage_change')
+          .concat(wageHistory.actions).sort((a, b) => a.timestamp - b.timestamp);
+        const people = [].concat(UI.state.staff.current || [], UI.state.staff.past || []);
+        const byId = new Map(people.map((person) => [String(person && person.id || '').trim(), person]).filter(([id]) => id));
+        const grouped = new Map();
+        actions.forEach((action) => {
+          const id = String(action.userId || '').trim();
+          if (!id || !byId.has(id)) return;
+          if (!grouped.has(id)) grouped.set(id, []);
+          grouped.get(id).push(action);
+        });
+        let trainingRows = 0;
+        let wageChanges = 0;
+        let roleChanges = 0;
+        let joins = 0;
+        const exactTrainingRows = [];
+        grouped.forEach((memberActions, id) => {
+          const person = byId.get(id);
+          const updates = {};
+          const training = Timeline.trainingRowsFromStaffActions(memberActions, person, UI.state);
+          if (training.length) {
+            UI.state.trainingLog = Timeline.mergeTrainingRows((UI.state.trainingLog || []).concat(training), UI.state);
+            exactTrainingRows.push(...training);
+            trainingRows += training.reduce((sum, row) => sum + Utils.int(row.count, 0), 0);
+          }
+          memberActions.forEach((action) => {
+            if (action.type === 'wage_change') {
+              updates.wageHistory = Company.wageHistoryWithChange(Object.assign({}, person, updates), action.previousWage, action.newWage, action.timestamp || Utils.todayInput());
+              // A historical log may predate the current employee snapshot.
+              // Preserve today's wage; dated balance calculations use this history.
+              wageChanges += 1;
+            } else if (action.type === 'hire') {
+              updates.hireHistory = Company.hireHistoryWithJoin(Object.assign({}, person, updates), action.timestamp, action.id);
+              if (action.timestamp >= Utils.dateTimestamp(Company.employmentStart(Object.assign({}, person, updates)))) {
+                updates.hiredAt = action.timestamp;
+                updates.joinedDate = action.timestamp;
+              }
+              joins += 1;
+            } else if (action.type === 'rank_change') {
+              updates.rankHistory = Company.rankHistoryWithChange(Object.assign({}, person, updates), action.previousRank, action.newRank, action.timestamp || Utils.todayInput());
+              roleChanges += 1;
+            }
+          });
+          if (Object.keys(updates).length) {
+            UI.updatePersonByKey(id, updates);
+            UI.updateProfileEmployeeByKey(id, updates);
+          }
+        });
+        const exactTrainingEvents = exactTrainingRows.flatMap((row) => Timeline.eventsFromExactTrainingRow(row));
+        UI.state.staff.timeline = Timeline.mergeTimeline(UI.state.staff.timeline || [], exactTrainingEvents);
+        Ledger.syncTrainingLog(UI.state);
+        Planner.build(UI.state);
+        UI.state.company.staffLogSync = Object.assign({}, UI.state.company.staffLogSync || {}, {
+          lastSynced: Utils.nowIso(), fetched: actions.length, pages: 1 + wageHistory.coverage.pages,
+          trainingRows, wageChanges, roleChanges, joins, wageHistory: wageHistory.coverage, lastError: ''
+        });
+        UI.captureOperatingCostHistory('hire-wage-history-sync');
+        Store.save(UI.state);
+        Store.updateSyncCache(UI.state, ['business', 'employees', 'trainingLog', 'planner']);
+        if (!opts.deferUpload) await UI.uploadSyncState(syncId, { business: true, staff: true, events: exactTrainingEvents, reports: UI.reportDailyRows().filter((row) => row.hasReport) });
+        const message = `Staff history synced: ${joins} joins, ${wageChanges} wage changes across ${wageHistory.coverage.pages} hire/wage pages; ${trainingRows} training actions and ${roleChanges} role changes from the latest staff page. All available hire/wage pages retrieved; existing history merged. Logs unavailable to this account can still leave gaps.`;
+        if (!embedded) {
+          UI.saveRender(message);
+          UI.finishSync(syncId, message);
+        }
+        return { ok: true, message, fetched: actions.length, trainingRows, wageChanges, roleChanges, events: exactTrainingEvents };
+      } catch (error) {
+        if (UI.state === state && `${state.settings.companyId}:${state.settings.userId}` === scope) state.company.staffLogSync = Object.assign({}, state.company.staffLogSync || {}, { lastError: error.message || String(error) });
+        if (!embedded) {
+          UI.failSync(syncId, error);
+          UI.toast(error.message);
+        }
+        return { ok: false, message: error && error.message ? error.message : String(error) };
+      }
+    },
+
+    async syncAll() {
+      const syncId = 'sync-all';
+      UI.saveSettings({ silent: true });
+      UI.readStockSettings(UI.currentRoot());
+      if (UI.apiKeyMissing()) {
+        const message = 'Add an API key first.';
+        UI.toast(message);
+        return { ok: false, message };
+      }
+      UI.beginSync(syncId, 'Sync all');
+      try {
+        UI.syncStep(syncId, 'Using the verified current-company workspace.', 5);
+        Company.dedupeStaff(UI.state);
+        Company.removeDirectorsFromStaff(UI.state);
+        Ledger.prepare(UI.state);
+
+        UI.syncStep(syncId, 'Refreshing business, employees, stock, and operating costs.', 15);
+        const businessResult = await UI.syncBusiness();
+        if (!businessResult || !businessResult.ok) throw new Error(businessResult && businessResult.message || 'Business sync did not complete.');
+
+        UI.syncStep(syncId, 'Refreshing latest company news and reports.', 55);
+        const newsResult = await UI.syncNews();
+        if (!newsResult || !newsResult.ok) throw new Error(newsResult && newsResult.message || 'Company news sync did not complete.');
+
+        UI.syncStep(syncId, 'Refreshing exact training, wage, and role history.', 78);
+        const staffHistoryResult = await UI.syncCompanyStaffLogs();
+        const warnings = [];
+        if (!staffHistoryResult || !staffHistoryResult.ok) warnings.push(staffHistoryResult && staffHistoryResult.message || 'Staff history was unavailable for this key.');
+        if (businessResult.partial) warnings.push('Some optional operating-cost history was unavailable.');
+
+        Store.save(UI.state);
+        Store.updateSyncCache(UI.state, ['business', 'employees', 'stock', 'news', 'trainingLog']);
+        const message = warnings.length
+          ? `Sync all completed with warnings. ${warnings.join(' ')}`
+          : 'Sync all complete.';
+        UI.saveRender(message);
+        UI.finishSync(syncId, message, { warning: warnings.length > 0 });
+        return { ok: true, partial: warnings.length > 0, message, business: businessResult, news: newsResult, staffHistory: staffHistoryResult };
+      } catch (error) {
+        UI.failSync(syncId, error);
+        UI.toast(error.message);
+        return { ok: false, message: error && error.message ? error.message : String(error) };
+      }
+    },
+
     async smartSync() {
       const syncId = 'smart-sync';
       UI.saveSettings({ silent: true });
@@ -13243,13 +18114,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.toast('Add an API key first.');
         return;
       }
-      UI.beginSync(syncId, 'Smart sync');
+      UI.beginSync(syncId, 'Daily sync');
       try {
-        UI.syncStep(syncId, 'Loading cached workspace from Pythagoras API.', 8);
-        UI.state.settings.userId = UI.state.settings.userId || PageData.userId();
-        UI.state.settings.userName = UI.state.settings.userName || PageData.userName();
-        UI.state.settings.companyId = UI.state.settings.companyId || UI.state.company.profile.id || PageData.companyId();
-        UI.state = await Store.loadCloudWorkspace(UI.state);
+        UI.syncStep(syncId, 'Using the verified current-company workspace.', 8);
         Company.dedupeStaff(UI.state);
         Company.removeDirectorsFromStaff(UI.state);
         Ledger.prepare(UI.state);
@@ -13263,11 +18130,6 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           UI.applyNewsIncoming(delta);
           Store.save(UI.state);
           Store.updateSyncCache(UI.state, ['news', 'trainingLog']);
-          await UI.uploadSyncState(syncId, {
-            events: delta,
-            reports: UI.reportsFromEventsForApi(delta),
-            staff: true
-          });
         } else {
           UI.syncStep(syncId, 'No newer company news found.', 44);
           UI.state.company.newsSync.lastSynced = Utils.nowIso();
@@ -13275,48 +18137,62 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           Store.updateSyncCache(UI.state, 'news');
         }
 
-        const businessStale = UI.syncStatus('business') !== 'fresh';
-        const stockStale = UI.syncStatus('stock') !== 'fresh';
-        const employeesStale = UI.syncStatus('employees') !== 'fresh';
-        if (!businessStale) {
-          try {
-            UI.syncStep(syncId, 'Checking advertisement-budget change log.', 52);
-            const budgetLog = await UI.syncAdBudgetChangeHistory();
-            if (budgetLog.added) {
-              Store.save(UI.state);
-              Store.updateSyncCache(UI.state, 'business');
-              await UI.uploadSyncState(syncId, { business: true });
-            }
-          } catch (error) {
-            UI.state.company.adBudgetLogSync = Object.assign({}, UI.state.company.adBudgetLogSync || {}, { lastError: error.message || String(error) });
-            console.warn('[Pythagoras Project - CIS] Advertisement-budget log sync skipped.', error);
-          }
-        }
-        if (businessStale) {
-          UI.syncStep(syncId, 'Business data is stale; running business sync.', 58);
-          await UI.syncBusiness();
-        } else {
-          if (employeesStale) {
-            UI.syncStep(syncId, 'Employee data is stale; running employee sync.', 66);
-            await UI.syncEmployees();
-          }
-          if (stockStale) {
-            UI.syncStep(syncId, 'Stock data is stale; running stock sync.', 78);
-            await UI.syncStock();
-          }
+        let restockResult = null;
+        let employeeDailyHistory = [];
+        const warnings = [];
+        // Company profile values such as available trains reset at 18:10 TCT.
+        // A 24-hour notification freshness window must never suppress their
+        // refresh during an explicit Daily sync.
+        UI.syncStep(syncId, 'Refreshing live business, employees, stock, and operating costs.', 52);
+        const businessResult = await UI.syncBusiness({ embedded: true, syncId, deferUpload: true });
+        if (!businessResult || !businessResult.ok) throw new Error(businessResult && businessResult.message || 'Business sync did not complete.');
+        employeeDailyHistory = businessResult.dailyHistory || [];
+        restockResult = businessResult.restocks || null;
+        if (businessResult.partial) warnings.push('Some optional operating-cost history was unavailable.');
+
+        UI.syncStep(syncId, 'Refreshing exact training, wage, role, and hire history.', 90);
+        const staffHistoryResult = await UI.syncCompanyStaffLogs({ embedded: true, syncId, deferUpload: true });
+        if (!staffHistoryResult || !staffHistoryResult.ok) warnings.push(staffHistoryResult && staffHistoryResult.message || 'Staff history was unavailable for this key.');
+
+        UI.syncStep(syncId, 'Refreshing training-order purchase history.', 93);
+        const trainingOrderHistoryResult = await UI.importTrainingOrdersFromLog({ embedded: true, syncId });
+        if (!trainingOrderHistoryResult || !trainingOrderHistoryResult.ok) {
+          warnings.push(trainingOrderHistoryResult && trainingOrderHistoryResult.message || 'Training order history was unavailable for this key.');
         }
 
-        UI.state = await Store.loadCloudWorkspace(UI.state);
+        // Collect every Torn source before publishing one coherent workspace
+        // snapshot. This keeps new staff-history and restock data in the same
+        // API update as the news and reports that depend on them.
+        UI.syncStep(syncId, 'Preparing the consolidated API upload.', 84);
+        await Utils.yieldTask();
         Store.save(UI.state);
         Store.updateSyncCache(UI.state, ['business', 'employees', 'stock', 'news', 'trainingLog']);
-        const message = delta.length
-          ? `Smart sync complete. ${delta.length} new company news entr${delta.length === 1 ? 'y' : 'ies'} synced.`
-          : 'Smart sync complete. No newer company news was found.';
+        await UI.uploadSyncState(syncId, {
+          business: true,
+          staff: UI.staffPayloadForApi({ dailyHistory: employeeDailyHistory }),
+          stock: true,
+          events: delta.concat(staffHistoryResult && staffHistoryResult.ok ? staffHistoryResult.events || [] : []),
+          reports: UI.reportDailyRows().filter((row) => row.hasReport)
+        });
+        const newsMessage = delta.length
+          ? `Daily sync complete. ${delta.length} new company news entr${delta.length === 1 ? 'y' : 'ies'} synced.`
+          : 'Daily sync complete. No newer company news was found.';
+        const trainingOrderMessage = trainingOrderHistoryResult && trainingOrderHistoryResult.ok
+          ? ` Training order history synced across ${trainingOrderHistoryResult.pages || 0} page${trainingOrderHistoryResult.pages === 1 ? '' : 's'}.`
+          : '';
+        const employeeHistoryMessage = employeeDailyHistory.length
+          ? ` Employee efficiency snapshot captured for ${employeeDailyHistory[0].date}.`
+          : '';
+        const message = warnings.length
+          ? `${newsMessage}${employeeHistoryMessage}${trainingOrderMessage} Completed with warnings. ${warnings.join(' ')}`
+          : `${newsMessage}${employeeHistoryMessage} Staff history refreshed.${trainingOrderMessage}`;
         UI.saveRender(message);
-        UI.finishSync(syncId, message);
+        UI.finishSync(syncId, message, { warning: warnings.length > 0 });
+        return { ok: true, partial: warnings.length > 0, message, restocks: restockResult, dailyHistory: employeeDailyHistory, staffHistory: staffHistoryResult, trainingOrders: trainingOrderHistoryResult };
       } catch (error) {
         UI.failSync(syncId, error);
         UI.toast(error.message);
+        return { ok: false, message: error && error.message ? error.message : String(error) };
       }
     },
 
@@ -13390,35 +18266,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
       return ApiClient.keyInfo(key)
         .then(async (data) => {
-          const info = data && data.info || {};
-          const access = info.access || {};
-          const user = info.user || {};
-          const accessLevel = Utils.int(access.level, 0);
-          const accessType = String(access.type || '').trim();
-          const fullAccess = accessLevel >= 4 || /full\s*access/i.test(accessType);
-          const userId = String(user.id || '').trim();
-          const companyId = String(user.company_id || user.companyId || '').trim();
-          UI.state.settings.keyInfo = {
-            lastChecked: Utils.nowIso(),
-            accessLevel,
-            accessType,
-            fullAccess,
-            companyAccess: Boolean(access.company),
-            factionAccess: Boolean(access.faction),
-            logCustomPermissions: Boolean(access.log && access.log.custom_permissions),
-            userId,
-            companyId
-          };
-          if (userId) UI.state.settings.userId = userId;
-          if (companyId) UI.state.settings.companyId = companyId;
-          Store.save(UI.state);
-          if (Store.canUseCloudWorkspace(UI.state)) {
-            UI.state = await Store.loadCloudWorkspace(UI.state);
-            Store.save(UI.state);
-          }
-          UI.render(UI.currentRoot(), UI.currentRoot().ownerDocument);
-          const accessText = fullAccess ? 'Full Access key detected.' : `Key access is ${accessType || `level ${accessLevel}` || 'limited'}.`;
-          UI.toast(`${accessText}${userId ? ` User ID ${userId} filled.` : ''}${companyId ? ` Company ID ${companyId} filled.` : ''}`);
+          const identity = Store.keyInfoFromResponse(data);
+          const result = await UI.applyVerifiedWorkspaceIdentity(data, { render: true, notify: true });
+          if (!result.ok) return false;
+          const accessText = identity.keyInfo.fullAccess ? 'Full Access key detected.' : `Key access is ${identity.keyInfo.accessType || `level ${identity.keyInfo.accessLevel}` || 'limited'}.`;
+          UI.toast(`${accessText}${identity.userId ? ` User ID ${identity.userId} filled.` : ''}${identity.companyId ? ` Company ID ${identity.companyId} filled.` : ''}`);
           return true;
         })
         .catch((error) => {
@@ -13436,6 +18288,95 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
 
     logImportTrigger() {
       return String(UI.state.settings.logTrigger || DEFAULTS.settings.logTrigger || '!train').trim() || '!train';
+    },
+
+    logImportNormalisedTriggerText(value) {
+      return String(value || '')
+        .normalize('NFKC')
+        .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    },
+
+    trainingStatKey(value) {
+      const key = String(value || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+      if (['man', 'manual', 'manuallabor', 'manuallabour'].includes(key)) return 'man';
+      if (['int', 'intelligence'].includes(key)) return 'int';
+      if (['end', 'endurance'].includes(key)) return 'end';
+      return '';
+    },
+
+    trainingStatLabel(value) {
+      return { man: 'MAN', int: 'INT', end: 'END' }[UI.trainingStatKey(value)] || '—';
+    },
+
+    trainingStatOptions(selected) {
+      const current = UI.trainingStatKey(selected);
+      return [['', '—'], ['man', 'MAN'], ['int', 'INT'], ['end', 'END']]
+        .map(([value, label]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`)
+        .join('');
+    },
+
+    logImportTriggerVariants(trigger, includeHistorical) {
+      const configured = UI.logImportNormalisedTriggerText(trigger);
+      if (!configured) return [];
+      const symbol = (configured.match(/^[^a-z0-9_]+/i) || [''])[0];
+      const word = configured.slice(symbol.length);
+      const words = [word];
+      if (/s$/i.test(word) && word.length > 1) words.push(word.slice(0, -1));
+      else if (/[a-z]$/i.test(word)) words.push(`${word}s`);
+      const variants = [];
+      words.filter(Boolean).forEach((candidate) => {
+        if (symbol) variants.push(`${symbol}${candidate}`);
+        variants.push(candidate);
+      });
+      if (includeHistorical !== false && words.some((candidate) => candidate === 'train' || candidate === 'trains')) variants.push('traine', 'tains');
+      return Array.from(new Set(variants)).sort((a, b) => b.length - a.length);
+    },
+
+    logImportMessageTexts(item) {
+      const messages = [];
+      const messageKey = /^(?:message|note|comment|memo|reference)$/i;
+      const walk = (value) => {
+        if (!value || typeof value !== 'object') return;
+        Object.entries(value).forEach(([key, child]) => {
+          if (messageKey.test(key) && (typeof child === 'string' || typeof child === 'number')) {
+            const text = String(child).trim();
+            if (text) messages.push(text);
+          }
+          if (child && typeof child === 'object') walk(child);
+        });
+      };
+      walk(item);
+      return Array.from(new Set(messages));
+    },
+
+    logImportTextContainsTrigger(text, trigger) {
+      const haystack = UI.logImportNormalisedTriggerText(text);
+      const needle = UI.logImportNormalisedTriggerText(trigger);
+      if (!haystack || !needle) return false;
+      let index = haystack.indexOf(needle);
+      while (index >= 0) {
+        const before = index > 0 ? haystack[index - 1] : '';
+        const afterIndex = index + needle.length;
+        const after = afterIndex < haystack.length ? haystack[afterIndex] : '';
+        if ((!before || !/[a-z0-9_]/i.test(before)) && (!after || !/[a-z0-9_]/i.test(after))) return true;
+        index = haystack.indexOf(needle, index + 1);
+      }
+      return false;
+    },
+
+    logImportMatchesTrigger(item, text, trigger) {
+      const configured = UI.logImportNormalisedTriggerText(trigger);
+      if (!configured) return false;
+      const messageTexts = UI.logImportMessageTexts(item);
+      const messageVariants = UI.logImportTriggerVariants(configured, true);
+      if (messageTexts.some((message) => messageVariants.some((candidate) => UI.logImportTextContainsTrigger(message, candidate)))) return true;
+      const leadingSymbol = (configured.match(/^[^a-z0-9_]+/i) || [''])[0];
+      const strictVariants = UI.logImportTriggerVariants(configured, false)
+        .filter((candidate) => !leadingSymbol || candidate.startsWith(leadingSymbol));
+      return strictVariants.some((candidate) => UI.logImportTextContainsTrigger(text, candidate));
     },
 
     logImportText(item) {
@@ -13459,8 +18400,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       return Timeline.plainText(strings.join(' '));
     },
 
+    logImportEventId(item, fallbackId) {
+      return String(item && (item.id || item.log_id) || fallbackId || '').trim();
+    },
+
     logImportKey(item, fallbackId) {
-      const id = String(item && (item.id || item.log_id) || fallbackId || '').trim();
+      const id = UI.logImportEventId(item, fallbackId);
       if (id) return `log4810:${id}`;
       const data = item && item.data || {};
       const timestamp = Utils.int(item && (item.timestamp || item.time || item.date), 0);
@@ -13496,11 +18441,61 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
 
     logImportTrainCount(text, trigger) {
       const clean = String(text || '').replace(/\s+/g, ' ');
-      const escaped = String(trigger || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const after = clean.match(new RegExp(`${escaped}\\s*(?:x\\s*)?(\\d{1,4})\\b`, 'i'));
-      if (after) return Math.max(0, Utils.int(after[1], 0));
+      const variants = UI.logImportTriggerVariants(trigger, true);
+      for (const candidate of variants) {
+        const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const after = clean.match(new RegExp(`(?:^|[^a-z0-9_])${escaped}(?:\\s|[:=#-])*(?:x\\s*)?(\\d{1,4})\\b`, 'i'));
+        if (after) return Math.max(0, Utils.int(after[1], 0));
+      }
       const labelled = clean.match(/\b(?:trains?|qty|quantity|count)\s*[:=]?\s*(\d{1,4})\b/i);
       return labelled ? Math.max(0, Utils.int(labelled[1], 0)) : 0;
+    },
+
+    trainingPositionNames() {
+      const names = ['Apprentice Technician', 'Technician', 'Cleaner', 'Manager', 'Receptionist', 'Trainer'];
+      [...(UI.state.staff.current || []), ...(UI.state.staff.past || [])].forEach((person) => {
+        const role = String(person && (person.role || person.currentRole) || '').trim();
+        if (role) names.push(role);
+      });
+      Object.keys(UI.state.settings.wageRoleRequirements || {}).forEach((key) => {
+        const role = String(key || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()).trim();
+        if (role) names.push(role);
+      });
+      return Array.from(new Set(names)).sort((a, b) => b.length - a.length);
+    },
+
+    logImportInstructions(item, text, trigger) {
+      const comment = String(UI.logImportMessageTexts(item)[0] || text || '').trim().slice(0, 500);
+      const statPattern = '(manual(?:\\s+labou?r)?|man|intelligence|int|endurance|end)';
+      const primaryMatch = comment.match(new RegExp(`\\bprimary(?:\\s+stat)?\\s*[:=\\-]?\\s*${statPattern}\\b`, 'i'));
+      const secondaryMatch = comment.match(new RegExp(`\\bsecondary(?:\\s+stat)?\\s*[:=\\-]?\\s*${statPattern}\\b`, 'i'));
+      let primaryStat = UI.trainingStatKey(primaryMatch && primaryMatch[1]);
+      let secondaryStat = UI.trainingStatKey(secondaryMatch && secondaryMatch[1]);
+      const statTokens = Array.from(comment.matchAll(new RegExp(`\\b${statPattern}\\b`, 'ig')))
+        .map((match) => UI.trainingStatKey(match[1]))
+        .filter(Boolean)
+        .filter((key, index, rows) => rows.indexOf(key) === index);
+      if (!primaryStat) primaryStat = statTokens[0] || '';
+      if (!secondaryStat) secondaryStat = statTokens.find((key) => key !== primaryStat) || '';
+      const requestedPosition = UI.trainingPositionNames().find((position) => {
+        const escaped = position.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?:^|[^a-z0-9_])${escaped}(?:$|[^a-z0-9_])`, 'i').test(comment);
+      }) || '';
+      if (requestedPosition && (!primaryStat || !secondaryStat)) {
+        const roleStats = Wages.trainingStatKeys({ role: requestedPosition }, UI.state.settings);
+        if (roleStats.length === 2) {
+          if (!primaryStat) primaryStat = roleStats[0];
+          if (!secondaryStat) secondaryStat = roleStats.find((key) => key !== primaryStat) || roleStats[1];
+        }
+      }
+      if (secondaryStat === primaryStat) secondaryStat = '';
+      return {
+        totalTrains: UI.logImportTrainCount(comment || text, trigger),
+        comment,
+        primaryStat,
+        secondaryStat,
+        requestedPosition
+      };
     },
 
     logImportPerson(item, text) {
@@ -13536,14 +18531,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     buildTrainingOrderFromLog(item, rowId, options) {
       const trigger = UI.logImportTrigger();
       const text = UI.logImportText(item);
-      if (!text.toLowerCase().includes(trigger.toLowerCase())) return { skipped: 'trigger' };
+      if (!UI.logImportMatchesTrigger(item, text, trigger)) return { skipped: 'trigger' };
+      const sourceEventId = UI.logImportEventId(item, rowId);
       const sourceLogKey = UI.logImportKey(item, rowId);
-      const exists = UI.state.ledger.some((entry) => entry.sourceLogKey === sourceLogKey || entry.sourceLogId === sourceLogKey);
-      if (exists) return { skipped: 'duplicate' };
+      if (Store.isTrainingOrderDismissed(UI.state, sourceEventId)) return { skipped: 'dismissed', sourceEventId, sourceLogKey };
+      const exists = UI.state.ledger.some((entry) => (sourceEventId && Store.ledgerSourceEventId(entry) === sourceEventId) || Store.ledgerSourceKey(entry) === sourceLogKey);
       const timestamp = Utils.int(item && (item.timestamp || item.time || item.date), 0);
       const who = UI.logImportPerson(item, text);
       const payment = UI.logImportAmount(item, text);
-      const explicitTrains = UI.logImportTrainCount(text, trigger);
+      const instructions = UI.logImportInstructions(item, text, trigger);
+      const explicitTrains = instructions.totalTrains;
       const entry = {
         id: Utils.id('train'),
         orderId: '',
@@ -13555,16 +18552,24 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         pricePerTrain: Math.max(0, Utils.num(options.pricePerTrain, UI.state.settings.trainingPrice)),
         totalTrains: explicitTrains,
         usedTrains: 0,
+        manualUsedTrains: 0,
         merits: Utils.clamp(Utils.int(who.person ? UI.personMerits(who.person) : 0, 0), 0, 10),
         manualDiscount: Utils.percent(options.manualDiscount, 0),
         applyDiscount: options.applyDiscount !== false,
         paid: true,
         done: false,
         source: 'log_import',
+        sourceKind: 'log_import',
+        sourceEventId,
         sourceLogId: sourceLogKey,
         sourceLogKey,
         sourceLogTimestamp: timestamp,
         sourceLogText: text.slice(0, 500),
+        sourceExplicitTrainCount: explicitTrains > 0,
+        comment: instructions.comment,
+        primaryStat: instructions.primaryStat,
+        secondaryStat: instructions.secondaryStat,
+        requestedPosition: instructions.requestedPosition,
         createdAt: timestamp ? new Date(timestamp * 1000).toISOString() : Utils.nowIso(),
         updatedAt: Utils.nowIso()
       };
@@ -13572,51 +18577,138 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (entry.totalTrains && !entry.payment) entry.payment = Ledger.totals(entry, UI.state.settings).finalCost;
       if (!entry.totalTrains && !entry.payment) return { skipped: 'empty' };
       UI.linkLedgerEntryToStaff(entry);
+      if (exists) return { skipped: 'duplicate', candidate: entry, sourceEventId, sourceLogKey };
       return { entry };
     },
 
-    async importTrainingOrdersFromLog() {
-      const syncId = 'training-log';
+    async fetchTrainingOrderHistory(syncId) {
+      const rows = [];
+      const rowKeys = new Set();
+      const seenCursors = new Set();
+      let nextUrl = '';
+      let cursor = { to: Number.MAX_SAFE_INTEGER, nanostamp: '' };
+      let pages = 0;
+      do {
+        UI.syncStep(syncId, `Reading training-order history page ${pages + 1}.`, Math.min(80, 15 + pages * 3));
+        const data = nextUrl
+          ? await ApiClient.requestV2Url(nextUrl, UI.state.settings.apiKey)
+          : await ApiClient.requestV2('user/log', UI.state.settings.apiKey, { log: '4810,6263', limit: 100, sort: 'DESC' });
+        Timeline.userLogRows(data).forEach(([rowId, item], index) => {
+          const key = String(item && (item.id || item.log_id) || `${pages}:${rowId || index}`);
+          if (rowKeys.has(key)) return;
+          rowKeys.add(key);
+          rows.push([key, item]);
+        });
+        pages += 1;
+        const rawNext = ApiClient.nextLink(data);
+        nextUrl = ApiClient.safeNextLink(data);
+        if (rawNext && !nextUrl) throw new Error('Torn returned an unsupported training-history pagination link. Existing history was kept.');
+        if (nextUrl) {
+          const url = new URL(nextUrl);
+          const logs = String(url.searchParams.get('log') || '').split(',').filter(Boolean).sort().join(',');
+          if (url.protocol !== 'https:' || url.pathname.replace(/\/$/, '') !== '/v2/user/log' || url.searchParams.has('target') || logs !== '4810,6263') {
+            throw new Error('Unexpected training-history pagination endpoint. Existing history was kept.');
+          }
+          const nextCursor = ApiClient.userLogCursor(url);
+          if (!ApiClient.userLogCursorAdvances(cursor, nextCursor)) throw new Error('Training-history pagination did not advance to older records. Existing history was kept.');
+          cursor = nextCursor;
+          nextUrl = url.toString();
+          if (seenCursors.has(nextUrl)) throw new Error('Torn repeated a training-history cursor. Existing history was kept.');
+          seenCursors.add(nextUrl);
+        }
+      } while (nextUrl);
+      return { rows, pages };
+    },
+
+    async importTrainingOrdersFromLog(importOptions) {
+      const importOpts = importOptions || {};
+      const embedded = !!importOpts.embedded;
+      const syncId = importOpts.syncId || 'training-log';
       const root = UI.currentRoot();
-      const form = root.querySelector('[data-ledger-form]');
+      const form = root && root.querySelector ? root.querySelector('[data-ledger-form]') : null;
       const options = {
         applyDiscount: form && form.applyDiscount ? form.applyDiscount.checked : true,
         manualDiscount: form && form.manualDiscount ? Utils.percent(form.manualDiscount.value, 0) : 0,
         pricePerTrain: form && form.pricePerTrain ? Utils.num(form.pricePerTrain.value, UI.state.settings.trainingPrice) : UI.state.settings.trainingPrice
       };
       const trigger = UI.logImportTrigger();
-      if (!trigger) { UI.toast('Set a log trigger in Settings first.'); return; }
-      UI.beginSync(syncId, 'Import training orders from Torn log');
+      if (!trigger) {
+        const message = 'Set a log trigger in Settings first.';
+        if (!embedded) UI.toast(message);
+        return { ok: false, message, pages: 0 };
+      }
+      if (!embedded) UI.beginSync(syncId, 'Import training orders from Torn log');
       try {
-        UI.syncStep(syncId, 'Requesting Torn payment log.', 15);
-        const data = await ApiClient.requestV2('user/log', UI.state.settings.apiKey, { log: 4810, limit: 100 });
-        UI.syncStep(syncId, 'Parsing payment log rows.', 45);
+        UI.syncStep(syncId, 'Requesting paginated Torn payment and training-action history.', 10);
+        const history = await UI.fetchTrainingOrderHistory(syncId);
+        UI.syncStep(syncId, 'Parsing payment log rows.', 82);
         const stats = { trigger: 0, duplicate: 0, empty: 0 };
-        const imported = [];
-        Timeline.userLogRows(data).forEach(([rowId, item]) => {
-          const result = UI.buildTrainingOrderFromLog(item, rowId, options);
-          if (result.entry) imported.push(result.entry);
-          else if (result.skipped) stats[result.skipped] = (stats[result.skipped] || 0) + 1;
-        });
-        if (!imported.length) {
-          const duplicateText = stats.duplicate ? ` ${stats.duplicate} matching row${stats.duplicate === 1 ? ' was' : 's were'} already imported.` : '';
-          const message = `No new "${trigger}" training orders found.${duplicateText}`;
-          UI.finishSync(syncId, message);
-          UI.toast(message);
-          return;
+        const candidates = [];
+        for (let offset = 0; offset < history.rows.length; offset += 100) {
+          await Utils.yieldTask();
+          history.rows.slice(offset, offset + 100).forEach(([rowId, item]) => {
+            const kind = Utils.int(item && item.details && item.details.id || item && item.log || 0, 0);
+            if (kind !== 4810) return;
+            const result = UI.buildTrainingOrderFromLog(item, rowId, options);
+            if (result.entry || result.candidate) candidates.push(result.entry || result.candidate);
+            if (result.skipped) stats[result.skipped] = (stats[result.skipped] || 0) + 1;
+          });
         }
-        UI.state.ledger.push(...imported);
-        Ledger.prepare(UI.state);
+        UI.syncStep(syncId, 'Reconciling payment events with saved orders.', 82);
+        const orderRepair = Ledger.reconcileImportedEvents(UI.state, candidates);
+        const exactRows = Timeline.companyTrainingRowsFromUserLog({ log: Object.fromEntries(history.rows) }, UI.state);
+        if (exactRows.length) UI.state.trainingLog = Timeline.mergeTrainingRows((UI.state.trainingLog || []).concat(exactRows), UI.state);
+        const usedBefore = UI.state.ledger.reduce((sum, entry) => sum + Math.max(0, Utils.int(entry.usedTrains, 0)), 0);
+        UI.syncStep(syncId, 'Preparing saved training history.', 82);
+        UI.state.staff.timeline = await Timeline.reclassifyAsync(UI.state.staff.timeline || []);
+        UI.syncStep(syncId, 'Reconciling exact trains with training orders.', 82);
+        Ledger.syncTrainingLog(UI.state);
+        const usedAfter = UI.state.ledger.reduce((sum, entry) => sum + Math.max(0, Utils.int(entry.usedTrains, 0)), 0);
+        const reconciledTrains = Math.max(0, usedAfter - usedBefore);
+        if (!orderRepair.added && !orderRepair.removed && !orderRepair.tagged && !reconciledTrains && !exactRows.length) {
+          const duplicateText = stats.duplicate ? ` ${stats.duplicate} matching row${stats.duplicate === 1 ? ' was' : 's were'} already imported.` : '';
+          const dismissedText = stats.dismissed ? ` ${stats.dismissed} previously deleted/refunded order${stats.dismissed === 1 ? ' was' : 's were'} kept dismissed.` : '';
+          const message = `No new "${trigger}" training orders found across ${history.pages} history page${history.pages === 1 ? '' : 's'}.${duplicateText}${dismissedText}`;
+          Store.save(UI.state);
+          await UI.uploadLedgerCloudSave({ syncId, strict: true });
+          if (!embedded) {
+            UI.finishSync(syncId, message);
+            UI.toast(message);
+          }
+          return { ok: true, message, pages: history.pages, changed: false };
+        }
+        UI.syncStep(syncId, 'Updating the training planner.', 83);
+        await Utils.yieldTask();
         Planner.build(UI.state);
         UI.recordLedgerPending();
         Store.save(UI.state);
-        await UI.uploadLedgerCloudSave();
-        const message = `Imported ${imported.length} training order${imported.length === 1 ? '' : 's'} from log.${stats.duplicate ? ` ${stats.duplicate} duplicate${stats.duplicate === 1 ? '' : 's'} skipped.` : ''}`;
-        UI.saveRender(message);
-        UI.finishSync(syncId, message);
+        await UI.uploadLedgerCloudSave({ syncId, strict: true });
+        const importText = orderRepair.added
+          ? `Imported ${orderRepair.added} training order${orderRepair.added === 1 ? '' : 's'} from log.`
+          : `No new "${trigger}" training orders found.`;
+        const repairText = orderRepair.removed
+          ? ` Removed ${orderRepair.removed} duplicate order row${orderRepair.removed === 1 ? '' : 's'} using Torn event history.`
+          : (orderRepair.tagged ? ` Linked ${orderRepair.tagged} existing order${orderRepair.tagged === 1 ? '' : 's'} to Torn history.` : '');
+        const reconcileText = reconciledTrains
+          ? ` Reconciled ${reconciledTrains} given train${reconciledTrains === 1 ? '' : 's'} from stored training history.`
+          : '';
+        const duplicateText = stats.duplicate ? ` ${stats.duplicate} duplicate${stats.duplicate === 1 ? '' : 's'} skipped.` : '';
+        const dismissedText = stats.dismissed ? ` ${stats.dismissed} previously deleted/refunded order${stats.dismissed === 1 ? ' was' : 's were'} kept dismissed.` : '';
+        const exactCount = exactRows.reduce((sum, row) => sum + Math.max(0, Utils.int(row.count, 0)), 0);
+        const exactText = exactRows.length ? ` Stored ${exactCount} exact train action${exactCount === 1 ? '' : 's'} for reconciliation.` : '';
+        const message = `${importText}${repairText}${reconcileText}${exactText}${duplicateText}${dismissedText} Read ${history.pages} history page${history.pages === 1 ? '' : 's'}.`;
+        if (!embedded) {
+          UI.saveRender(message);
+          UI.finishSync(syncId, message);
+        }
+        return { ok: true, message, pages: history.pages, changed: true };
       } catch (error) {
-        UI.failSync(syncId, error);
-        UI.toast(error.message);
+        const message = error && error.message ? error.message : String(error);
+        if (!embedded) {
+          UI.failSync(syncId, error);
+          UI.toast(message);
+        }
+        return { ok: false, message, pages: 0 };
       }
     },
 
@@ -13671,7 +18763,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           const message = `Fetch older news is not available. ${UI.historyWindowMessage()}`;
           UI.finishSync(syncId, message);
           UI.toast(message);
-          return;
+          return { ok: false, message };
         }
         if (!opts.backfill) {
           UI.syncStep(syncId, 'Requesting latest company news from Torn.', 15);
@@ -13692,7 +18784,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           const message = `Synced ${incoming.length} company news entries.`;
           UI.saveRender(message);
           UI.finishSync(syncId, message);
-          return;
+          return { ok: true, message, fetched: incoming.length };
         }
 
         let pages = 0;
@@ -13785,28 +18877,30 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const message = `Fetched ${pages} older news page${pages === 1 ? '' : 's'} (${totalIncoming} kept entr${totalIncoming === 1 ? 'y' : 'ies'})${suffix}.${filteredText}`;
         UI.saveRender(message);
         UI.finishSync(syncId, message);
+        return { ok: true, message, pages, fetched: totalIncoming };
       } catch (error) {
         UI.failSync(syncId, error);
         UI.toast(error.message);
+        return { ok: false, message: error && error.message ? error.message : String(error) };
       }
     },
 
     applyBusinessData(data) {
       const observedAt = Utils.nowIso();
-      const previousProfileEmployees = UI.state.company.profile.employees || [];
       const result = Company.profile(data, UI.state);
+      const expectedCompanyId = String(UI.state.settings.companyId || UI.state.company.profile.id || '').trim();
+      const returnedCompanyId = String(result.profile.id || '').trim();
+      const currentUserId = String(UI.state.settings.userId || '').trim();
+      const returnedDirectorId = String(result.profile.directorId || '').trim();
+      if (expectedCompanyId && returnedCompanyId && expectedCompanyId !== returnedCompanyId) {
+        throw new Error(`Company changed during business sync (${expectedCompanyId} to ${returnedCompanyId}). No data was merged; run the sync again.`);
+      }
+      if (currentUserId && returnedDirectorId && currentUserId !== returnedDirectorId) {
+        throw new Error('Pythagoras company workspaces require the current company director. This account is currently a staff member.');
+      }
       const employees = Company.dedupePeople((result.profile.employees || []).concat(Timeline.employeesFromApi(data)));
       const profile = Object.assign({}, UI.state.company.profile, result.profile);
-      const currentContracts = new Map();
-      (UI.state.staff.current || []).forEach((person) => {
-        const key = UI.personRowKey(person);
-        if (key) currentContracts.set(key, person.contractType || '');
-      });
-      profile.employees = Company.mergeStaff(previousProfileEmployees, employees).map((person) => {
-        const key = UI.personRowKey(person);
-        if (!key || !currentContracts.has(key)) return person;
-        return Object.assign({}, person, { contractType: currentContracts.get(key) });
-      });
+      profile.employees = employees;
       if (employees.some((person) => person.wageFromApi)) profile.employeeWagesSyncedAt = Utils.nowIso();
       UI.state.company.profile = profile;
       UI.state.company.detailed = Company.detailed(data, UI.state);
@@ -13832,19 +18926,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       if (profile.directorId && !UI.state.settings.userId) UI.state.settings.userId = profile.directorId;
       if (profile.rating) UI.state.settings.companyStars = Utils.clamp(profile.rating, 1, 10);
       if (result.earliestTimestamp) UI.state.company.newsSync.earliestTimestamp = result.earliestTimestamp;
-      if (profile.employees.length) UI.state.staff.current = Company.mergeStaff(UI.state.staff.current, profile.employees);
+      const roster = Company.reconcileEmployeeRoster(UI.state, employees, { observedAt, source: 'Torn API business sync' });
       if (UI.state.settings.userId) {
-        const account = profile.employees.find((employee) => String(employee.id) === String(UI.state.settings.userId));
+        const account = UI.state.company.profile.employees.find((employee) => String(employee.id) === String(UI.state.settings.userId));
         if (account) UI.state.settings.userName = account.name || UI.state.settings.userName;
       }
       if (profile.directorId) {
-        const director = profile.employees.find((employee) => String(employee.id) === String(profile.directorId));
+        const director = UI.state.company.profile.employees.find((employee) => String(employee.id) === String(profile.directorId));
         if (director) {
           UI.state.settings.userName = UI.state.settings.userName || director.name;
           UI.state.staff.directorsCurrent = Company.mergeStaff(UI.state.staff.directorsCurrent || [], [Object.assign({}, director, { role: 'Director', source: 'Torn API business sync' })]);
         }
       }
-      Company.dedupeStaff(UI.state);
       Company.removeDirectorsFromStaff(UI.state);
       const riskStrikes = UI.recordStaffRiskStrikes('Business sync');
       UI.state.company.profile.currentEmployees = Company.profileHeadcount(UI.state.company.profile);
@@ -13853,14 +18946,16 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Planner.build(UI.state);
       UI.prepareTrainingQueue({ force: true });
       const dailyHistory = UI.recordEmployeeDailyHistory(employees, observedAt);
-      return { riskStrikes, dailyHistory, observedAt };
+      return { riskStrikes, dailyHistory, observedAt, retiredEmployees: roster.retired.length };
     },
 
-    async syncBusiness() {
-      const syncId = 'business';
+    async syncBusiness(options) {
+      const opts = options || {};
+      const embedded = opts.embedded === true;
+      const syncId = opts.syncId || 'business';
       UI.captureSettingsInputs(UI.currentRoot());
       UI.readStockSettings(UI.currentRoot());
-      UI.beginSync(syncId, 'Sync business');
+      if (!embedded) UI.beginSync(syncId, 'Sync business');
       try {
         UI.syncStep(syncId, 'Requesting company profile, stock, and employees from Torn API V2.', 12);
         const [profileData, stockData, employeeData] = await Promise.all([
@@ -13875,6 +18970,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         };
         UI.syncStep(syncId, 'Parsing business profile data.', 42);
         const result = UI.applyBusinessData(data) || {};
+        UI.syncStep(syncId, 'Fetching exact restocking orders from Torn log 6282.', 50);
+        const restocks = await UI.syncStockCosts({ automatic: true });
         let budgetLog = null;
         let budgetLogWarning = '';
         try {
@@ -13888,24 +18985,30 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const warnings = Company.stockWarnings(UI.state);
         Store.save(UI.state);
         Store.updateSyncCache(UI.state, ['business', 'employees', 'stock', 'planner']);
-        await UI.uploadSyncState(syncId, { business: true, staff: UI.staffPayloadForApi({ dailyHistory: result.dailyHistory || [] }), stock: true });
+        if (!opts.deferUpload) await UI.uploadSyncState(syncId, { business: true, staff: UI.staffPayloadForApi({ dailyHistory: result.dailyHistory || [] }), stock: true });
         const strikeText = result.riskStrikes ? ` ${result.riskStrikes} staff risk strike${result.riskStrikes === 1 ? '' : 's'} recorded.` : '';
         const budgetText = budgetLog
           ? ` ${budgetLog.stored} exact advertisement-budget change${budgetLog.stored === 1 ? '' : 's'} stored${budgetLog.added ? ` (${budgetLog.added} new)` : ''}.`
           : budgetLogWarning
             ? ' Advertisement-budget history was skipped because this key cannot read log 6283.'
             : '';
-        const message = warnings.length ? `Business synced. ${warnings.length} stock row${warnings.length === 1 ? '' : 's'} need attention.${strikeText}${budgetText}` : `Business Profile synced.${strikeText}${budgetText}`;
-        UI.saveRender(message);
-        UI.finishSync(syncId, message);
+        const message = (warnings.length ? `Business synced. ${warnings.length} stock row${warnings.length === 1 ? '' : 's'} need attention.${strikeText}${budgetText}` : `Business Profile synced.${strikeText}${budgetText}`) + ` ${restocks.message}`;
+        if (!embedded) {
+          UI.saveRender(message);
+          UI.finishSync(syncId, message);
+        }
+        return { ok: true, message, restocks, partial: !restocks.ok, dailyHistory: result.dailyHistory || [] };
       } catch (error) {
-        UI.failSync(syncId, error);
-        UI.toast(error.message);
+        if (!embedded) {
+          UI.failSync(syncId, error);
+          UI.toast(error.message);
+        }
+        return { ok: false, message: error && error.message ? error.message : String(error) };
       }
     },
 
     syncProfile() {
-      UI.syncBusiness();
+      return UI.syncBusiness();
     },
 
     async syncDetailed() {
@@ -13936,17 +19039,21 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         const message = 'Company detailed data synced.';
         UI.saveRender(message);
         UI.finishSync(syncId, message);
+        return { ok: true, message };
       } catch (error) {
         UI.failSync(syncId, error);
         UI.toast(error.message);
+        return { ok: false, message: error && error.message ? error.message : String(error) };
       }
     },
 
-    async syncStock() {
-      const syncId = 'stock';
+    async syncStock(options) {
+      const opts = options || {};
+      const embedded = opts.embedded === true;
+      const syncId = opts.syncId || 'stock';
       UI.captureSettingsInputs(UI.currentRoot());
       UI.readStockSettings(UI.currentRoot());
-      UI.beginSync(syncId, 'Sync stock snapshot and services sold');
+      if (!embedded) UI.beginSync(syncId, 'Sync stock snapshot and services sold');
       try {
         UI.syncStep(syncId, 'Requesting stock data from Torn API V2.', 18);
         const data = await ApiClient.companyStock(UI.state.settings.apiKey);
@@ -13966,48 +19073,156 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           }))
         });
         UI.state.company.stockHistory = UI.state.company.stockHistory.slice(-52);
+        UI.syncStep(syncId, 'Fetching exact restocking orders from Torn log 6282.', 62);
+        const restocks = await UI.syncStockCosts({ automatic: true });
         const warnings = Company.stockWarnings(UI.state);
         Store.save(UI.state);
         Store.updateSyncCache(UI.state, 'stock');
-        await UI.uploadSyncState(syncId, { stock: true });
-        const message = warnings.length ? `Services sold synced. ${warnings.length} stock row${warnings.length === 1 ? '' : 's'} need attention.` : 'Services sold synced.';
-        UI.saveRender(message);
-        UI.finishSync(syncId, message);
+        if (!opts.deferUpload) await UI.uploadSyncState(syncId, { stock: true });
+        const message = (warnings.length ? `Services sold synced. ${warnings.length} stock row${warnings.length === 1 ? '' : 's'} need attention.` : 'Services sold synced.') + ` ${restocks.message}`;
+        if (!embedded) {
+          UI.saveRender(message);
+          UI.finishSync(syncId, message);
+        }
+        return { ok: true, message, restocks, partial: !restocks.ok };
       } catch (error) {
-        UI.failSync(syncId, error);
-        UI.toast(error.message);
+        if (!embedded) {
+          UI.failSync(syncId, error);
+          UI.toast(error.message);
+        }
+        return { ok: false, message: error && error.message ? error.message : String(error) };
       }
     },
 
-    async syncEmployees() {
-      const syncId = 'employees';
+    restockSyncControls() {
+      const sync = Store.normaliseStockOrderSync(UI.state.company.stockOrderSync);
+      const disabled = UI.apiKeyMissing() || UI.isSyncBusy() ? ' disabled' : '';
+      return `<button class="pp-btn mh-button ${UI.syncProgressClass('stock-orders')}" style="${UI.syncProgressStyle('stock-orders')}" type="button" data-action="sync-stock-costs" data-sync-action="stock-orders" title="Read exact stock purchase costs from Torn log 6282; one page per click."${disabled}>Sync restock costs</button>${sync.nextUrl ? `<button class="pp-btn mh-button ${UI.syncProgressClass('stock-orders')}" style="${UI.syncProgressStyle('stock-orders')}" type="button" data-action="sync-stock-costs-older" data-sync-action="stock-orders"${disabled}>Load older restocks</button>` : ''}`;
+    },
+    syncStockCosts(options) {
+      const active = UI.stockCostSyncTask;
+      const older = !!(options && options.older);
+      if (active) {
+        if (active.state === UI.state && active.older === older) return active.promise;
+        return active.promise.then(() => UI.syncStockCosts(options));
+      }
+      const task = { state: UI.state, older };
+      UI.stockCostSyncTask = task;
+      task.promise = UI.fetchStockCosts(options).finally(() => {
+        if (UI.stockCostSyncTask === task) UI.stockCostSyncTask = null;
+      });
+      return task.promise;
+    },
+    async fetchStockCosts(options) {
+      const syncId = 'stock-orders';
+      const automatic = !!(options && options.automatic);
+      const state = UI.state;
+      const companyId = String(state.settings.companyId || state.company.profile.id || '').trim();
+      if (!companyId) {
+        const message = 'Restock costs were not synced: sync Business Profile first to identify the company.';
+        if (!automatic) UI.toast(message);
+        return { ok: false, message };
+      }
+      const sync = Store.normaliseStockOrderSync(state.company.stockOrderSync);
+      const older = !!(options && options.older);
+      if (older && !sync.nextUrl) return { ok: true, message: 'No older restocking pages remain.' };
+      const cutoff = UI.historyCutoffUnix();
+      const to = older ? sync.nextTo : Math.floor(Date.now() / 1000);
+      if (to < cutoff) {
+        const message = UI.historyWindowMessage();
+        if (!automatic) UI.toast(message);
+        return { ok: false, message };
+      }
+      const olderUrl = older ? new URL(sync.nextUrl) : null;
+      if (olderUrl && cutoff) olderUrl.searchParams.set('from', String(cutoff));
+      const existing = Store.normaliseStockOrders(state.company.stockOrders || [], companyId);
+      const latestStoredTimestamp = existing.reduce((latest, row) => Math.max(latest, Utils.int(row && row.timestamp, 0)), 0);
+      const latestFrom = Math.max(cutoff, Math.min(to, latestStoredTimestamp || cutoff));
+      if (!automatic) UI.beginSync(syncId, 'Sync exact stock purchase costs');
+      try {
+        // One page per sync; older-page progress stays separate from latest
+        // refreshes. Latest checks begin at the newest saved purchase (inclusive
+        // for safe same-second deduplication) instead of rereading old rows.
+        const data = older
+          ? await ApiClient.requestV2Url(olderUrl.toString(), state.settings.apiKey)
+          : await ApiClient.companyLog(6282, state.settings.apiKey, Object.assign({ limit: 100, sort: 'DESC', to }, latestFrom ? { from: latestFrom } : {}));
+        if (UI.state !== state || String(state.settings.companyId || state.company.profile.id || '') !== companyId) throw new Error('Company changed during stock cost sync. Please sync again.');
+        if (!data || (!Array.isArray(data.log) && (!data.log || typeof data.log !== 'object'))) throw new Error('Torn did not return stock-order logs. Check that your key has user log permission.');
+        const rawRows = Array.isArray(data.log) ? data.log : Object.entries(data.log).map(([id, row]) => Object.assign({}, row, { id: row && row.id || id }));
+        const incoming = Store.normaliseStockOrders(rawRows, companyId).filter((row) => row.timestamp >= cutoff && row.timestamp <= to);
+        const invalid = rawRows.some((row) => !Store.normaliseStockOrders([row]).length);
+        if (invalid) throw new Error('A stock-order log has no valid purchase cost. No history coverage was changed.');
+        const timestamps = rawRows.map((row) => Utils.int(row.timestamp, 0)).filter((timestamp) => timestamp > 0);
+        const oldest = timestamps.length ? Math.min.apply(null, timestamps) : to;
+        const pageSync = Store.normaliseStockOrderSync({ nextUrl: ApiClient.safeNextLink(data) });
+        if (ApiClient.nextLink(data) && !pageSync.nextUrl) throw new Error('Torn returned an unsupported stock-order history link.');
+        const nextTo = pageSync.nextUrl ? Utils.int(new URL(pageSync.nextUrl).searchParams.get('to'), oldest) : 0;
+        const from = Math.max(cutoff, pageSync.nextUrl ? Math.min(oldest, nextTo + 1) : 0);
+        state.company.stockOrders = Store.normaliseStockOrders(existing.concat(incoming), companyId);
+        state.company.stockOrderSync = Store.normaliseStockOrderSync({
+          lastSynced: Utils.nowIso(),
+          nextUrl: older || !sync.nextUrl ? pageSync.nextUrl : sync.nextUrl,
+          nextTo: older || !sync.nextUrl ? nextTo : sync.nextTo,
+          coverage: sync.coverage.concat({ from, to })
+        });
+        UI.renderMemo = {};
+        Store.updateSyncCache(state, 'stock');
+        Store.save(state);
+        if (!automatic) await Store.saveWorkspaceMirror(state, { reason: 'stock-purchase-costs', timeout: 30000 });
+        const added = state.company.stockOrders.length - existing.length;
+        const message = added
+          ? `Restock costs synced: ${added} new purchase${added === 1 ? '' : 's'}.${state.company.stockOrderSync.nextUrl ? ' Load older restocks to fill earlier days.' : ''}`
+          : `Restock log checked: no new purchases.${state.company.stockOrderSync.nextUrl ? ' Load older restocks to fill earlier days.' : ''}`;
+        if (!automatic) UI.finishSync(syncId, message);
+        if (!automatic) UI.saveRender(message);
+        return { ok: true, added, message };
+      } catch (error) {
+        if (!automatic) UI.failSync(syncId, error);
+        const message = `Restock costs were not synced: ${error.message || 'request failed'}. Saved purchases have been kept.`;
+        if (!automatic) UI.saveRender(message);
+        return { ok: false, message };
+      }
+    },
+
+    async syncEmployees(options) {
+      const opts = options || {};
+      const embedded = opts.embedded === true;
+      const syncId = opts.syncId || 'employees';
       UI.captureSettingsInputs(UI.currentRoot());
-      UI.beginSync(syncId, 'Sync employees');
+      if (!embedded) UI.beginSync(syncId, 'Sync employees');
       try {
         UI.syncStep(syncId, 'Requesting employees from Torn API V2.', 18);
         const data = await ApiClient.companyEmployees(UI.state.settings.apiKey);
         UI.syncStep(syncId, 'Parsing employee rows.', 50);
         const employees = Timeline.employeesFromApi(data);
-        const dailyHistory = UI.recordEmployeeDailyHistory(employees, Utils.nowIso());
-        UI.state.staff.current = Company.mergeStaff(UI.state.staff.current, employees);
-        UI.state.company.profile.employees = Company.mergeStaff(UI.state.company.profile.employees, employees);
-        UI.state.company.profile.lastSynced = Utils.nowIso();
+        const observedAt = Utils.nowIso();
+        const dailyHistory = UI.recordEmployeeDailyHistory(employees, observedAt);
+        const roster = Company.reconcileEmployeeRoster(UI.state, employees, { observedAt, source: 'Torn API employee sync' });
+        UI.state.company.profile.lastSynced = observedAt;
         if (employees.some((person) => person.wageFromApi)) UI.state.company.profile.employeeWagesSyncedAt = Utils.nowIso();
-        Company.dedupeStaff(UI.state);
         Company.removeDirectorsFromStaff(UI.state);
         UI.state.company.profile.currentEmployees = Company.profileHeadcount(UI.state.company.profile);
         const riskStrikes = UI.recordStaffRiskStrikes('Employee sync');
         Company.syncTrainingSetup(UI.state);
         Ledger.syncTrainingLog(UI.state);
+        Planner.build(UI.state);
+        const prepared = UI.prepareTrainingQueue({ force: true });
+        if (!prepared) UI.state.planner.trainingQueue = null;
         Store.save(UI.state);
-        Store.updateSyncCache(UI.state, ['employees', 'business', 'trainingLog']);
-        await UI.uploadSyncState(syncId, { business: true, staff: UI.staffPayloadForApi({ dailyHistory }) });
-        const message = `Synced ${UI.state.staff.current.length} employees.${riskStrikes ? ` ${riskStrikes} staff risk strike${riskStrikes === 1 ? '' : 's'} recorded.` : ''}`;
-        UI.saveRender(message);
-        UI.finishSync(syncId, message);
+        Store.updateSyncCache(UI.state, ['employees', 'business', 'trainingLog', 'planner']);
+        if (!opts.deferUpload) await UI.uploadSyncState(syncId, { business: true, staff: UI.staffPayloadForApi({ dailyHistory }) });
+        const message = `Synced ${UI.state.staff.current.length} employees.${roster.retired.length ? ` Moved ${roster.retired.length} departed employee${roster.retired.length === 1 ? '' : 's'} to Past staff.` : ''}${riskStrikes ? ` ${riskStrikes} staff risk strike${riskStrikes === 1 ? '' : 's'} recorded.` : ''}`;
+        if (!embedded) {
+          UI.saveRender(message);
+          UI.finishSync(syncId, message);
+        }
+        return { ok: true, message, dailyHistory };
       } catch (error) {
-        UI.failSync(syncId, error);
-        UI.toast(error.message);
+        if (!embedded) {
+          UI.failSync(syncId, error);
+          UI.toast(error.message);
+        }
+        return { ok: false, message: error && error.message ? error.message : String(error) };
       }
     },
 
@@ -14276,13 +19491,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     resetUi() {
       const current = UI.state.ui;
       UI.state.ui = Object.assign({}, current, {
-        editMode: false,
+        startMinimized: false,
         minimized: false,
         editPersonKey: '',
         editDirectorKey: '',
         collapsedPanels: {},
         detailOpenState: {},
-        panelSizes: {},
         tableSorts: {},
         analyticsExpanded: {},
         left: '',
@@ -14373,6 +19587,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       const previousKeyInfo = Object.assign({}, UI.state.settings.keyInfo || {});
       const previousQueuePolicy = Planner.queuePolicy(UI.state);
       const previousPaidFirst = Planner.paidFirstEnabled(UI.state);
+      const previousRiskMode = Planner.sponsoredRiskMode(UI.state);
+      const previousPaidAllocation = Planner.paidAllocationMode(UI.state.settings);
       const settingsContext = UI.settingsFormContext(root);
       const rolesForm = root.querySelector('[data-roles-form]');
       const notificationsForm = root.querySelector('[data-notifications-form]');
@@ -14395,12 +19611,19 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
           const paidCapLimit = Planner.paidCapLimit(UI.state.settings);
           UI.state.settings.maxPaidTrainsPerDay = Utils.clamp(Utils.int(data.get('maxPaidTrainsPerDay'), paidCapLimit), 0, paidCapLimit);
         }
+        if (data.has('paidTrainAllocation')) {
+          UI.state.settings.paidTrainAllocation = Planner.paidAllocationMode({
+            ...UI.state.settings,
+            paidTrainAllocation: String(data.get('paidTrainAllocation') || 'fifo')
+          });
+        }
         UI.state.settings.trainerAutoDetect = settingsContext.checked('trainerAutoDetect', UI.state.settings.trainerAutoDetect !== false);
         UI.state.settings.plannerPriority = UI.state.settings.plannerPriority || Utils.clone(DEFAULTS.settings.plannerPriority);
         if (data.has('plannerQueuePolicy')) {
           const queuePolicy = String(data.get('plannerQueuePolicy') || '').trim();
           UI.state.settings.plannerPriority.queuePolicy = ['director', 'rotation', 'lowest_stats', 'role_closest', 'role_gap'].includes(queuePolicy) ? queuePolicy : DEFAULTS.settings.plannerPriority.queuePolicy;
         }
+        if (data.has('plannerRiskMode')) UI.state.settings.plannerPriority.riskMode = String(data.get('plannerRiskMode') || '').trim().toLowerCase() === 'balance' ? 'balance' : 'fixed';
         UI.state.settings.plannerPriority.paidFirst = settingsContext.checked('plannerPaidFirst', UI.state.settings.plannerPriority.paidFirst !== false);
         UI.state.settings.plannerPriority.addictionEnabled = settingsContext.checked('plannerAddictionEnabled', UI.state.settings.plannerPriority.addictionEnabled !== false);
         UI.state.settings.plannerPriority.inactivityEnabled = settingsContext.checked('plannerInactivityEnabled', UI.state.settings.plannerPriority.inactivityEnabled !== false);
@@ -14434,7 +19657,11 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       UI.readStockSettings(root);
       Store.applyAdminConfig(UI.state);
       Planner.build(UI.state);
-      if ((previousQueuePolicy !== Planner.queuePolicy(UI.state) || previousPaidFirst !== Planner.paidFirstEnabled(UI.state)) && (UI.state.planner.days || []).length) {
+      if ((previousQueuePolicy !== Planner.queuePolicy(UI.state)
+        || previousPaidFirst !== Planner.paidFirstEnabled(UI.state)
+        || previousRiskMode !== Planner.sponsoredRiskMode(UI.state)
+        || previousPaidAllocation !== Planner.paidAllocationMode(UI.state.settings))
+        && (UI.state.planner.days || []).length) {
         const prepared = UI.prepareTrainingQueue({ force: true });
         if (!prepared) UI.state.planner.trainingQueue = null;
         Store.updateSyncCache(UI.state, 'planner');
@@ -14475,6 +19702,10 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         next.company.stockHistory = incoming.company.stockHistory || [];
         Store.applyStockSettings(next);
       }
+      if (choices.stock || choices.balance) {
+        next.company.stockOrders = Store.normaliseStockOrders(incoming.company.stockOrders || [], next.settings.companyId || next.company.profile.id);
+        next.company.stockOrderSync = Store.normaliseStockOrderSync(incoming.company.stockOrderSync);
+      }
       if (choices.profile) next.company.profile = incoming.company.profile || Utils.clone(DEFAULTS.company.profile);
       if (choices.details) next.company.detailed = incoming.company.detailed || Utils.clone(DEFAULTS.company.detailed);
       if (choices.staff) next.staff.current = incoming.staff.current || [];
@@ -14511,6 +19742,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.toast('Cloud workspaces require a saved Torn API key, User ID, and synced Company ID.');
         return;
       }
+      const identity = await UI.ensureCurrentWorkspace({ notify: true });
+      if (!identity || !identity.ok) return;
       try {
         await Store.saveCloudWorkspace(UI.state, { snapshot: true, snapshotReason: 'manual' });
       } catch (error) {
@@ -14537,21 +19770,18 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         UI.toast('Cloud workspaces require a saved Torn API key.');
         return;
       }
-      try {
-        await Store.saveCloudWorkspace(UI.state, { snapshot: true, snapshotReason: 'switch' });
-        Store.saveCompanySnapshot(UI.state);
-        const next = Utils.clone(UI.state);
-        next.settings.companyId = String(snapshot.companyId || '').trim();
-        next.company.profile.id = String(snapshot.companyId || '').trim();
-        UI.state = await Store.loadCloudWorkspace(next, { companyId: String(snapshot.companyId || '').trim() });
-      } catch (error) {
-        UI.toast(error.message || 'Cloud workspace could not be loaded.');
+      const identity = await UI.ensureCurrentWorkspace({ notify: true });
+      if (!identity || !identity.ok) return;
+      const verifiedCompanyId = String(UI.state.settings.companyId || '').trim();
+      const requestedCompanyId = String(snapshot.companyId || '').trim();
+      if (!requestedCompanyId || requestedCompanyId !== verifiedCompanyId) {
+        UI.toast('That historical workspace is preserved, but it can only be opened after this Torn account is currently attached to that company. Company changes are detected automatically.');
         return;
       }
       UI.state.ui.tab = 'data';
       Store.save(UI.state);
       UI.render(UI.currentRoot(), UI.currentRoot().ownerDocument);
-      UI.toast(`Switched to ${snapshot.label || 'saved company workspace'}.`);
+      UI.toast(`${snapshot.label || 'The verified company workspace'} is already active.`);
     },
 
     async deleteCompanyWorkspace(key) {
@@ -14664,7 +19894,14 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       }
     },
 
-    copyLedgerReceipt(id) {
+    actionWindow(candidate) {
+      try {
+        if (candidate && !candidate.closed && typeof candidate.open === 'function') return candidate;
+      } catch (error) {}
+      return window;
+    },
+
+    async copyLedgerReceipt(id, sourceWindow) {
       const entry = (UI.state.ledger || []).find((item) => item.id === id);
       if (!entry) {
         UI.toast('Training order not found.');
@@ -14673,14 +19910,36 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Ledger.prepare(UI.state);
       Store.save(UI.state);
       const staffId = String(entry.playerId || '').replace(/[^\d]/g, '');
-      if (staffId) {
-        window.open(`https://www.torn.com/messages.php#/p=compose&XID=${encodeURIComponent(staffId)}`, `pp-receipt-${staffId}`, 'width=900,height=760,noopener,noreferrer');
+      const orderLabel = entry.orderId || entry.playerName || 'training order';
+      const receipt = Reports.trainingReceipt(UI.state, entry);
+      const copyPromise = Utils.copy(receipt);
+      if (!staffId) {
+        await copyPromise;
+        UI.toast(`Receipt HTML copied for ${orderLabel}, but no staff ID is linked.`);
+        return;
       }
-      Utils.copy(Reports.trainingReceipt(UI.state, entry)).then(() => {
-        UI.toast(staffId
-          ? `Receipt HTML copied for ${entry.orderId || entry.playerName || 'training order'}. Message composer opened.`
-          : `Receipt HTML copied for ${entry.orderId || entry.playerName || 'training order'}, but no staff ID is linked.`);
-      });
+      const windowName = `pp-receipt-${staffId}`;
+      const windowFeatures = 'width=900,height=760';
+      const composeBase = `https://www.torn.com/messages.php#/p=compose&XID=${encodeURIComponent(staffId)}`;
+      // A click inside the detached dashboard carries user activation in that
+      // window, not necessarily in its Torn opener. Open from the clicked
+      // document so browsers do not treat the receipt composer as unsolicited.
+      const hostWindow = UI.actionWindow(sourceWindow);
+      const popup = hostWindow.open(composeBase, windowName, windowFeatures);
+      try {
+        const subject = `Training receipt - ${orderLabel}`.slice(0, 200);
+        const composeUrl = await TornMailBridge.buildComposeUrl(staffId, subject, receipt);
+        await copyPromise;
+        let composer = popup;
+        if (composer && !composer.closed) composer.location.href = composeUrl;
+        else composer = hostWindow.open(composeUrl, windowName, windowFeatures);
+        UI.toast(composer
+          ? `Training receipt ${orderLabel} opened with its subject and body prepared.`
+          : `Receipt HTML copied for ${orderLabel}, but the browser blocked the Torn Mail popup.`);
+      } catch (error) {
+        await copyPromise;
+        UI.toast(`Receipt HTML copied for ${orderLabel}, but automatic mail filling was unavailable: ${error.message || error}`);
+      }
     },
 
     copyBug() {
@@ -14873,7 +20132,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
       Store.save(UI.state);
       UI.scheduleWorkspaceMirrorSave('state-change', 1800);
       const root = UI.currentRoot();
-      const scroll = UI.scrollSnapshot(root);
+      // A full render restarts the timeline at its latest 50 rows. Preserve other panels.
+      const scroll = UI.scrollSnapshot(root).filter((item) => item.selector !== '.pp-timeline');
       UI.render(root, root.ownerDocument);
       UI.restoreScroll(root, scroll);
       if (message) UI.toast(message);
@@ -14899,16 +20159,380 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     }
   };
 
+  /*
+    Torn mail hand-off
+
+    The desktop app and CIS receipt action place a UTF-8 JSON payload in the
+    compose-page fragment. It is compressed only to keep the URL manageable;
+    this userscript is the trusted receiver that decodes it and writes through
+    Torn's own editor APIs. Capturing the fragment at document-start matters
+    because Torn is a single-page app and may rewrite its route before the
+    composer is ready.
+  */
+  const TornMailBridge = {
+    cooldownKey: 'pp_global_mail_last_send_at_v1',
+    cooldownMs: 10000,
+    installed: false,
+    initialPayloadConsumed: false,
+    pendingPayload: null,
+    sendPermit: new WeakMap(),
+    memoryLastSentAt: 0,
+    initialPayloadToken: (() => {
+      const location = window && window.location ? window.location : {};
+      const match = String(location.hash || '').match(/(?:^|[&])ppmail=([^&]*)/i);
+      return match ? match[1] : '';
+    })(),
+
+    isMessagesPage() {
+      return /(?:^|\/)messages\.php$/i.test((window && window.location && window.location.pathname) || '');
+    },
+
+    readPayloadToken() {
+      const match = String(window.location.hash || '').match(/(?:^|[&])ppmail=([^&]*)/i);
+      if (!match || !match[1]) return '';
+      try {
+        return decodeURIComponent(match[1]);
+      } catch (error) {
+        return match[1];
+      }
+    },
+
+    scrubPayload() {
+      try {
+        const parts = String(window.location.hash || '')
+          .replace(/^#/, '')
+          .split('&')
+          .filter((part) => !/^ppmail=/i.test(part));
+        const hash = parts.length ? `#${parts.join('&')}` : '';
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${hash}`);
+      } catch (error) {
+        // Leaving the payload in the fragment is harmless if history is unavailable.
+      }
+    },
+
+    base64UrlBytes(value) {
+      const text = String(value || '');
+      const padded = text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4);
+      const binary = window.atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      return bytes;
+    },
+
+    bytesBase64Url(bytes) {
+      let binary = '';
+      for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
+      return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    },
+
+    async deflateUtf8(value) {
+      const bytes = new TextEncoder().encode(String(value || ''));
+      if (typeof CompressionStream === 'function') {
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+      }
+      const deflater = this.pageWindow().pako && this.pageWindow().pako.deflate;
+      if (typeof deflater !== 'function') {
+        throw new Error('This browser does not expose a deflate encoder.');
+      }
+      return new Uint8Array(deflater(bytes));
+    },
+
+    async encodePayload(subject, html) {
+      const payload = JSON.stringify({
+        v: 1,
+        subject: String(subject || '').slice(0, 200),
+        html: String(html || '').slice(0, 30000),
+        createdAt: Date.now()
+      });
+      return `z.${this.bytesBase64Url(await this.deflateUtf8(payload))}`;
+    },
+
+    async buildComposeUrl(recipientId, subject, html) {
+      const tornId = String(recipientId || '').replace(/\D/g, '');
+      if (!tornId) throw new Error('A Torn recipient ID is required.');
+      const payload = await this.encodePayload(subject, html);
+      return `https://www.torn.com/messages.php#/p=compose&XID=${encodeURIComponent(tornId)}&ppmail=${payload}`;
+    },
+
+    async inflateUtf8(bytes) {
+      if (typeof DecompressionStream === 'function') {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+        return new Response(stream).text();
+      }
+      const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+      const inflater = pageWindow.pako && pageWindow.pako.inflate;
+      if (typeof inflater !== 'function') {
+        throw new Error('This browser does not expose a deflate decoder.');
+      }
+      return new TextDecoder('utf-8').decode(inflater(bytes));
+    },
+
+    async decodePayload(token) {
+      const [encoding, value] = String(token || '').split('.', 2);
+      if (encoding !== 'z' || !value) throw new Error('Unsupported Pythagoras mail payload.');
+      const decoded = await this.inflateUtf8(this.base64UrlBytes(value));
+      const payload = JSON.parse(decoded);
+      if (!payload || payload.v !== 1 || typeof payload.subject !== 'string' || typeof payload.html !== 'string') {
+        throw new Error('Invalid Pythagoras mail payload.');
+      }
+      return { subject: payload.subject, html: payload.html };
+    },
+
+    toast(message, kind = 'info') {
+      const show = () => {
+        const previous = document.getElementById('pp-mail-bridge-toast');
+        if (previous) previous.remove();
+        const node = document.createElement('div');
+        node.id = 'pp-mail-bridge-toast';
+        node.textContent = message;
+        const border = kind === 'error' ? '#d95d5d' : kind === 'success' ? '#46c58f' : '#d4a84f';
+        node.style.cssText = `position:fixed;right:18px;bottom:18px;z-index:2147483647;max-width:390px;padding:12px 15px;border:1px solid ${border};border-radius:8px;background:#171a1a;color:#f3f6f4;box-shadow:0 8px 28px rgba(0,0,0,.45);font:600 13px/1.45 Arial,Helvetica,sans-serif;white-space:pre-wrap;`;
+        (document.body || document.documentElement).appendChild(node);
+        window.setTimeout(() => node.remove(), kind === 'error' ? 6500 : 4000);
+      };
+      if (document.body || document.documentElement) show();
+      else document.addEventListener('DOMContentLoaded', show, { once: true });
+    },
+
+    pageWindow() {
+      return typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    },
+
+    activeTinyMceEditor() {
+      try {
+        const tiny = this.pageWindow().tinymce;
+        if (!tiny) return null;
+        if (tiny.activeEditor && !tiny.activeEditor.removed) return tiny.activeEditor;
+        const editors = Array.isArray(tiny.editors) ? tiny.editors : [];
+        return editors.find((editor) => editor && !editor.removed && editor.getBody && editor.getBody()) || null;
+      } catch (error) {
+        return null;
+      }
+    },
+
+    subjectElement() {
+      const selectors = [
+        'input.subject',
+        'input[name="subject"]',
+        'input[placeholder*="subject" i]',
+        'input[aria-label*="subject" i]',
+        '[data-testid*="subject" i] input'
+      ];
+      for (const selector of selectors) {
+        const element = document.querySelector(selector);
+        if (element) return element;
+      }
+      return null;
+    },
+
+    bodyElement() {
+      const editor = this.activeTinyMceEditor();
+      if (editor) {
+        try {
+          const body = editor.getBody && editor.getBody();
+          if (body) return { element: body, editor };
+        } catch (error) {}
+      }
+      const selectors = [
+        '#mce_0',
+        '.mce-content-body',
+        'textarea#message',
+        'textarea[name="message"]',
+        'textarea.message-body',
+        '.ProseMirror[contenteditable="true"]',
+        '[contenteditable="true"][data-placeholder*="message" i]',
+        '[contenteditable="true"][aria-label*="message" i]',
+        '[contenteditable="true"][role="textbox"]'
+      ];
+      for (const selector of selectors) {
+        const element = document.querySelector(selector);
+        if (element) return { element, editor: null };
+      }
+      const frame = document.querySelector('iframe[id$="_ifr"], iframe[title*="rich text" i], iframe[title*="message" i]');
+      try {
+        if (frame && frame.contentDocument && frame.contentDocument.body) {
+          return { element: frame.contentDocument.body, editor: null };
+        }
+      } catch (error) {}
+      const editable = Array.from(document.querySelectorAll('[contenteditable="true"]'))
+        .find((element) => !element.closest(`#${APP.id}`));
+      if (editable) return { element: editable, editor: null };
+      return null;
+    },
+
+    setNativeValue(element, value) {
+      const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(prototype, 'value');
+      if (setter && setter.set) setter.set.call(element, value);
+      else element.value = value;
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+
+    setHtml(body, html) {
+      if (body.editor) {
+        body.editor.setContent(html, { format: 'raw' });
+        if (typeof body.editor.save === 'function') body.editor.save();
+        if (typeof body.editor.fire === 'function') {
+          body.editor.fire('input');
+          body.editor.fire('change');
+        }
+        return;
+      }
+      const element = body.element;
+      if (element instanceof HTMLTextAreaElement) {
+        this.setNativeValue(element, html);
+        return;
+      }
+      element.innerHTML = html;
+      try {
+        element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: null }));
+      } catch (error) {
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+      element.dispatchEvent(new Event('blur', { bubbles: true }));
+    },
+
+    tryFill(payload, attempt = 0) {
+      if (this.pendingPayload !== payload) return;
+      const subject = this.subjectElement();
+      const body = this.bodyElement();
+      if (!subject || !body) {
+        if (attempt < 60) {
+          window.setTimeout(() => this.tryFill(payload, attempt + 1), 500);
+        } else {
+          this.pendingPayload = null;
+          this.toast('The Torn composer opened, but its subject/body fields were not found. The HTML is still available from Pythagoras.', 'error');
+        }
+        return;
+      }
+      try {
+        this.setNativeValue(subject, payload.subject);
+        this.setHtml(body, payload.html);
+        this.pendingPayload = null;
+        this.toast('Pythagoras subject and HTML body filled. Review them before sending.', 'success');
+      } catch (error) {
+        if (attempt < 60) {
+          window.setTimeout(() => this.tryFill(payload, attempt + 1), 500);
+        } else {
+          this.pendingPayload = null;
+          this.toast(`Could not fill Torn's mail editor: ${error.message || error}`, 'error');
+        }
+      }
+    },
+
+    async consumePayload() {
+      const token = this.readPayloadToken() || (!this.initialPayloadConsumed ? this.initialPayloadToken : '');
+      if (!token) return;
+      this.initialPayloadConsumed = true;
+      this.scrubPayload();
+      try {
+        const payload = await this.decodePayload(token);
+        this.pendingPayload = payload;
+        window.setTimeout(() => this.tryFill(payload), 700);
+      } catch (error) {
+        this.toast(`Could not read the Pythagoras mail: ${error.message || error}`, 'error');
+      }
+    },
+
+    lastSentAt() {
+      try {
+        return Math.max(this.memoryLastSentAt, Number(window.localStorage.getItem(this.cooldownKey)) || 0);
+      } catch (error) {
+        return this.memoryLastSentAt;
+      }
+    },
+
+    recordSent(now) {
+      this.memoryLastSentAt = now;
+      try {
+        window.localStorage.setItem(this.cooldownKey, String(now));
+      } catch (error) {}
+    },
+
+    remainingCooldown(now = Date.now()) {
+      return Math.max(0, this.cooldownMs - (now - this.lastSentAt()));
+    },
+
+    mailForm(form) {
+      if (!form || typeof form.querySelector !== 'function') return false;
+      return Boolean(
+        form.querySelector('input.subject, input[name="subject"], input[placeholder*="subject" i], input[aria-label*="subject" i]')
+        && (form.querySelector('textarea#message, textarea[name="message"], textarea.message-body, [contenteditable="true"], iframe[id$="_ifr"]') || this.activeTinyMceEditor())
+      );
+    },
+
+    sendControl(target) {
+      const control = target && target.closest ? target.closest('button, input[type="submit"], input[type="button"], a') : null;
+      if (!control) return null;
+      const label = String(control.value || control.textContent || control.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!/^(send|send message|send mail)$/.test(label)) return null;
+      const form = control.closest('form');
+      if (!this.isMessagesPage() && !this.mailForm(form)) return null;
+      if (this.isMessagesPage() && !this.subjectElement()) return null;
+      return { control, form };
+    },
+
+    allowSend(event, form) {
+      const now = Date.now();
+      const remaining = this.remainingCooldown(now);
+      if (remaining > 0) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.toast(`Torn allows one mail every 10 seconds. Please wait ${Math.ceil(remaining / 1000)} second${remaining > 1000 ? 's' : ''}.`, 'error');
+        return false;
+      }
+      this.recordSent(now);
+      if (form) this.sendPermit.set(form, now + 1500);
+      return true;
+    },
+
+    installSendGuard() {
+      document.addEventListener('click', (event) => {
+        const match = this.sendControl(event.target);
+        if (match) this.allowSend(event, match.form);
+      }, true);
+      document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!this.mailForm(form)) return;
+        const permitUntil = this.sendPermit.get(form) || 0;
+        if (permitUntil >= Date.now()) {
+          this.sendPermit.delete(form);
+          return;
+        }
+        this.allowSend(event, form);
+      }, true);
+    },
+
+    async install() {
+      if (this.installed) return;
+      this.installed = true;
+      this.installSendGuard();
+      window.addEventListener('hashchange', () => this.consumePayload());
+      await this.consumePayload();
+    }
+  };
+
   window.__PPCIS_UI = UI;
 
   async function boot() {
+    if (TornMailBridge.isMessagesPage()) {
+      await TornMailBridge.install();
+      return;
+    }
+    if (!TornMailBridge.installed) {
+      TornMailBridge.installed = true;
+      TornMailBridge.installSendGuard();
+    }
     if (document.getElementById(APP.id)) return;
     try {
       await UI.init();
     } catch (error) {
       console.error('[Pythagoras Project - CIS] Startup failed.', error);
       try {
-        const rescue = document.createElement('div');
+        const rescue = document.getElementById(APP.id) || document.createElement('div');
         rescue.id = APP.id;
         rescue.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:999999;padding:10px 12px;border:1px solid #d95d5d;border-radius:8px;background:#171a1a;color:#eff2ef;font:13px Arial,Helvetica,sans-serif;';
         rescue.textContent = 'Pythagoras Project - CIS failed to start. Check the browser console for details.';
