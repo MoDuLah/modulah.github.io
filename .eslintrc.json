@@ -42,6 +42,19 @@
     "fetch": "readonly",
     "XMLHttpRequest": "readonly"
   },
+  "overrides": [
+    {
+      "files": ["pythagoras-project-cis/pythagoras-project-cis.user.js"],
+      "globals": {
+        "PDA_httpGet": "readonly",
+        "PDA_storage": "readonly"
+      },
+      "rules": {
+        "no-empty": ["error", { "allowEmptyCatch": true }],
+        "no-useless-escape": "warn"
+      }
+    }
+  ],
   "ignorePatterns": [
     "node_modules/",
     "pit-guru/exports/"

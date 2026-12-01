@@ -17,9 +17,8 @@ PUBLIC_DIRECTORIES = {
     "restore-og-names", "smuggler", "stock-x", "tornfolio", "jobcentre-plus",
     "tanoth-weapon-hotfix",
 }
-# The Command Centre is the site's only public page. Project folders still carry
-# downloads, changelogs, screenshots and other assets, but never standalone HTML.
-PUBLIC_FILES = {"index.html", "favicon.png"}
+# Released CIS builds still link to the old FAQ path, which redirects to the hub.
+PUBLIC_FILES = {"index.html", "favicon.png", "pythagoras-project-cis/faq.html"}
 EXTENSIONS = {".css", ".js", ".json", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".txt", ".zip", ".woff", ".woff2"}
 LEGACY_PAGE_HREFS = {
     "custom-race-filter/", "eggsterminator/", "global-theme/", "lap-recorder/",
