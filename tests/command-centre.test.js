@@ -375,7 +375,7 @@ describe("command centre catalogue", () => {
     expect(catalogue).not.toContain('"label": "Open CIS Project"');
   });
 
-  test("keeps the Command Centre as the only public HTML page", () => {
+  test("keeps the Command Centre as the only standalone public page", () => {
     const removedLegacyPages = [
       "index.old",
       "custom-race-filter/index.html",
@@ -389,7 +389,6 @@ describe("command centre catalogue", () => {
       "pit-guru/index.html",
       "pit-guru/faq.html",
       "pythagoras-project-cis/index.html",
-      "pythagoras-project-cis/faq.html",
       "race-theme-changer/index.html",
       "race-theme-changer/faq.html",
       "race-tracker/index.html",
@@ -406,14 +405,24 @@ describe("command centre catalogue", () => {
       expect(fs.existsSync(path.join(repositoryRoot, relativePath))).toBe(false)
     );
 
-    expect(siteBuilder).toContain('PUBLIC_FILES = {"index.html", "favicon.png"}');
+    expect(siteBuilder).toContain(
+      'PUBLIC_FILES = {"index.html", "favicon.png", "pythagoras-project-cis/faq.html"}'
+    );
     expect(siteBuilder).not.toMatch(/EXTENSIONS\s*=\s*\{[^\n]*"\.html"/);
     expect(code).toContain('<link rel="canonical" href="https://modulah.github.io/">');
     expect(code).toContain('<meta property="og:url" content="https://modulah.github.io/">');
     expect(customRaceFilter).not.toContain("update-notice.html");
     expect(customRaceFilter).toContain("sanitizeNoticeHtml(fallbackUpdateNoticeHtml())");
-    expect(pythagorasScript).toContain("faqUrl: 'https://modulah.github.io/'");
-    expect(pythagorasScript).not.toContain("pythagoras-project-cis/faq.html");
+    const faqUrl = pythagorasScript.match(/faqUrl: '([^']+)'/)[1];
+    expect(faqUrl).toBe("https://modulah.github.io/pythagoras-project-cis/faq.html");
+    const faqRedirect = fs.readFileSync(
+      path.join(repositoryRoot, "pythagoras-project-cis/faq.html"),
+      "utf8"
+    );
+    expect(faqRedirect).toContain(
+      'http-equiv="refresh" content="0; url=https://modulah.github.io/"'
+    );
+    expect(faqRedirect).toContain('href="https://modulah.github.io/"');
     expect(catalogue).not.toContain("faq.html");
     expect(moduleFaqs).toContain('"What is Pythagoras CIS?"');
     expect(moduleFaqs).toContain('"What was Lap Recorder?"');
