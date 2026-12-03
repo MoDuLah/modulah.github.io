@@ -1,3 +1,17 @@
+## v2.4.6 (2026-12-03)
+
+### Bug Fixes
+
+- **Bug Fix**: satisfy Pit Guru changed-line lint
+
+### Miscellaneous
+
+- **Miscellaneous**: v2.4.5 - Keep Pit Guru responsive on large grids. Capture entrants during the countdown, build timing and pack replays in a worker, and skip analysis redraws while minimized. Pre-finish preview still controls when results appear.
+- **Miscellaneous**: v2.4.2 - GreasyFork update checking and synchronized Hub publication. Pit Guru now shows checking, current, outdated, and retry states in its header and opens only its trusted GreasyFork installer. Every release now refreshes the VM Hub feed and GitHub Pages snapshot after GreasyFork confirms the version.
+- **Miscellaneous**: Fix Pit Guru changed-line lint
+- **Miscellaneous**: Release Pit Guru 2.4.1 records and profile fixes
+
+
 MoDuL's Pit Guru Changelog
 ==========================
 

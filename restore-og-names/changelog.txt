@@ -75,6 +75,13 @@
 - **Miscellaneous**: Fix Hub CI and restore the legacy CIS FAQ link (#31)
 - **Miscellaneous**: Align Restore OG public metadata
 
+## v1.3.3 (2026-12-03)
+
+### Miscellaneous
+
+- **Miscellaneous**: Fix Hub CI and restore the legacy CIS FAQ link (#31)
+
+
 
 
 
