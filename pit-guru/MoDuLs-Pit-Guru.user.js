@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MoDuL's Pit Guru
 // @namespace    modul.torn.racing
-// @version      2.4.3
+// @version      2.4.4
 // @description  Live Torn race timing, gaps, sectors, speed and estimated telemetry analysis
 // @author       MoDuL
 // @copyright    2026 MoDuL. All rights reserved.
@@ -881,7 +881,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return bigRaceSafeModeStatus_();
     };
 
-    const MPG_VERSION = "2.4.3";
+    const MPG_VERSION = "2.4.4";
     const PIT_GURU_GREASYFORK_SCRIPT_ID = 578342;
     const PIT_GURU_GREASYFORK_API_URL = "https://api.greasyfork.org/en/scripts/578342.json";
     const PIT_GURU_GREASYFORK_PAGE_URL = "https://greasyfork.org/en/scripts/578342-modul-s-pit-guru";
@@ -3370,23 +3370,37 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         return passthrough.concat(capped);
     }
 
-    function recordSubmissionMatches_(row, candidate) {
-        if (!row || !candidate) return false;
-        if (row.id && candidate.id && String(row.id) === String(candidate.id)) return true;
-        if (recordBucketKey_(row) !== recordBucketKey_(candidate)) return false;
-        const raceId = String(candidate.raceId || "").trim();
-        const rowRaceId = String(row.raceId || "").trim();
-        const driverId = String(candidate.driverId || "").trim();
-        const rowDriverId = String(row.driverId || "").trim();
-        const driverName = normalizeDriverName_(candidate.driverName || "");
-        const rowDriverName = normalizeDriverName_(row.driverName || "");
-        if (raceId && rowRaceId === raceId) {
-            if (driverId && rowDriverId === driverId) return true;
-            if (driverName && rowDriverName === driverName) return true;
+    function recordSubmissionKeys_(row) {
+        if (!row) return [];
+        const keys = row.id ? ["id:" + String(row.id)] : [];
+        const raceId = String(row.raceId || "").trim();
+        const driverId = String(row.driverId || "").trim();
+        const driverName = normalizeDriverName_(row.driverName || "");
+        const atIso = String(row.atIso || "").trim();
+        if (!(raceId && (driverId || driverName)) && !(atIso && driverName)) return keys;
+
+        const bucket = recordBucketKey_(row);
+        if (raceId && driverId) keys.push(JSON.stringify(["race-driver-id", bucket, raceId, driverId]));
+        if (raceId && driverName) keys.push(JSON.stringify(["race-driver-name", bucket, raceId, driverName]));
+        if (atIso && driverName) keys.push(JSON.stringify(["start-driver-name", bucket, atIso, driverName]));
+        return keys;
+    }
+
+    function mergeRecordSubmissions_(rows, submissions) {
+        if (!submissions.length) return rows;
+        const submittedKeys = new Set();
+        const retainedSubmissions = [];
+
+        // A submission replaces earlier matches even if a later submission replaces it.
+        for (let i = submissions.length - 1; i >= 0; i--) {
+            const submission = submissions[i];
+            const keys = recordSubmissionKeys_(submission);
+            if (!keys.some(key => submittedKeys.has(key))) retainedSubmissions.push(submission);
+            for (const key of keys) submittedKeys.add(key);
         }
-        const atIso = String(candidate.atIso || "").trim();
-        const rowAtIso = String(row.atIso || "").trim();
-        return !!(atIso && rowAtIso === atIso && driverName && rowDriverName === driverName);
+
+        const retainedRows = rows.filter(row => !recordSubmissionKeys_(row).some(key => submittedKeys.has(key)));
+        return retainedRows.concat(retainedSubmissions.reverse());
     }
 
     function visibleBestRecordRows_(rows, mode, fallbackTrack = "", fallbackRaceType = "official") {
@@ -5698,7 +5712,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         const direct = String(itemId || "").trim();
         if (/^\d+$/.test(direct)) return direct;
         const raw = String(url || "").trim().replace(/\\\//g, "/");
-        const match = raw.match(/\/(?:images\/items|assets\/cars)\/(\d+)(?:\/(?:small|medium|large))?\.png(?:[?#]|$)/i);
+        const match = raw.match(/(?:^|\/)(?:images\/items|assets\/cars)\/(\d+)(?:\/(?:small|medium|large))?\.png(?:[?#]|$)/i);
         return match ? match[1] : "";
     }
 
@@ -5759,6 +5773,17 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         const primary = cachedOptionalImageUrl_("item", images.primary, images.primary);
         const fallback = images.fallback ? cachedOptionalImageUrl_("item-fallback", images.fallback, images.fallback) : "";
         return `<img class="${escAttr_(className)}" src="${escAttr_(primary)}" data-mpg-img-fallback="${escAttr_(fallback)}" alt="${escAttr_(alt)}" loading="lazy" decoding="async">`;
+    }
+
+    function recordCarImageTag_(record) {
+        const row = record && typeof record === "object" ? record : {};
+        const rawUrl = String(row.carImg || carImageFromCatalog_(row.car) || "").trim();
+        const suppliedItemId = row.carItemId ?? row.car_item_id ?? row.itemID ?? row.itemId ?? row.item_id ?? "";
+        const itemId = carImageItemId_(rawUrl, suppliedItemId);
+        const renderUrl = itemId ? `https://www.torn.com/images/items/${encodeURIComponent(itemId)}/medium.png` : rawUrl;
+        return renderUrl
+            ? optionalImageTag_(renderUrl, "carIcon", String(row.car || ""), itemId)
+            : `<div class="carIcon" aria-hidden="true"></div>`;
     }
 
     function largeFieldMode_() {
@@ -7820,7 +7845,7 @@ self.onmessage=event=>{try{self.postMessage({ok:true,result:aggregate(event.data
                 const raceType = raceTypeFromPayloadOrMeta_(analysis.payload || {}, "official");
                 const raceTrack = getRecordTrackScope_("race", formatRaceTrackLabel_(sourceTrack, analysis.laps), raceType) || "UnknownTrack";
                 const analysisDriverNames = new Set(analysis.drivers.map(d => normalizeDriverName_(d.name)).filter(Boolean));
-                records = records.filter(r => {
+                const previousRecords = records.filter(r => {
                     if (!r || (r.mode !== "lap" && r.mode !== "race")) return true;
                     const rowDriver = normalizeDriverName_(r.driverName || "");
                     if (!analysisDriverNames.has(rowDriver)) return true;
@@ -7831,21 +7856,21 @@ self.onmessage=event=>{try{self.postMessage({ok:true,result:aggregate(event.data
                     const sameStart = atIso && String(r.atIso || "").trim() === atIso;
                     return !(sameRace || sameStart);
                 });
+                const submissions = [];
                 for (const d of analysis.drivers) {
                     const car = toOgCarName_(d.car);
                     if (d.bestLapSeconds && car) {
                         const id = makeRecId_("lap", lapTrack, car, `${atIso}_${d.name}`);
                         const candidate = { id, track: lapTrack, trackKey: lapTrack, trackLabel: lapTrack, sourceTrack, laps: analysis.laps, mode: "lap", raceType, car, carImg: d.carImg, driverName: d.name, driverId: d.driverId, racingSkill: d.racingSkill, raceId, timeText: formatTimeSeconds_(d.bestLapSeconds), ms: Math.round(d.bestLapSeconds * 1000), atIso };
-                        records = records.filter(r => !recordSubmissionMatches_(r, candidate));
-                        records.push(candidate);
+                        submissions.push(candidate);
                     }
                     if (!d.crashed && d.finalTime && car) {
                         const id = makeRecId_("race", raceTrack, car, `${atIso}_${d.name}`);
                         const candidate = { id, track: raceTrack, trackKey: raceTrack, trackLabel: raceTrack, sourceTrack, laps: analysis.laps, mode: "race", raceType, car, carImg: d.carImg, driverName: d.name, driverId: d.driverId, racingSkill: d.racingSkill, raceId, timeText: formatTimeSeconds_(d.finalTime), ms: Math.round(d.finalTime * 1000), atIso };
-                        records = records.filter(r => !recordSubmissionMatches_(r, candidate));
-                        records.push(candidate);
+                        submissions.push(candidate);
                     }
                 }
+                records = mergeRecordSubmissions_(previousRecords, submissions);
                 invalidateRecordsIndex_();
                 saveRecords_();
                 updateDriverHistoryFromAnalysis_();
@@ -12821,8 +12846,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             ms,
             atIso
         };
-        records = records.filter(r => !recordSubmissionMatches_(r, candidate));
-        records.push(candidate);
+        records = mergeRecordSubmissions_(records, [candidate]);
         records = pruneRecordsToTopBuckets_(records);
         const kept = records.some(r => String(r?.id || "") === id);
         if (!kept) return false;
@@ -17859,10 +17883,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             } else {
                 const playerAccess = pgPitGuruPlayerAccessState_();
                 const recordsMarkup = top.map((r, i) => {
-                    const imgUrl = r.carImg || carImageFromCatalog_(r.car);
-                    const itemId = carImageItemId_(imgUrl);
-                    const recordImgUrl = itemId ? `https://www.torn.com/images/items/${encodeURIComponent(itemId)}/medium.png` : imgUrl;
-                    const imgCell = recordImgUrl ? optionalImageTag_(recordImgUrl, "carIcon", "", itemId) : `<div class="carIcon" aria-hidden="true"></div>`;
+                    const imgCell = recordCarImageTag_(r);
                     const drv = (r.driverName || r.driverId || "—");
                     const displayRs = recordDisplayRacingSkill_(r);
                     const rs = displayRs == null ? "--" : formatDriverRs_(displayRs).replace(/^RS:\s*/i, "");

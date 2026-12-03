@@ -40,10 +40,11 @@
 MoDuL's Pit Guru Changelog
 ==========================
 
-Project status (2026-10-30)
+Project status (2026-12-03)
 ---------------------------
 - MoDuL's Pit Guru is now the public-facing successor project to Lap Recorder on MoDuL's Hub.
-- The live supporter userscript build is v2.4.3 at https://greasyfork.org/en/scripts/578342-modul-s-pit-guru.
+- The supporter userscript installer is at https://greasyfork.org/en/scripts/578342-modul-s-pit-guru.
+- v2.4.4 indexes record identities once per race update to avoid repeated scans of saved Records on large grids. It also resolves Records thumbnails from explicit car item IDs and relative legacy image paths.
 - v2.4.3 repairs blank Records thumbnails by migrating retired Torn `/assets/cars/{id}.png` paths to canonical item images.
 - Records now retains unchanged table rows between analysis redraws, keeping loaded thumbnail nodes and browser-cached images in place instead of requesting them again.
 - v2.4.2 adds a trusted GreasyFork update status to the Pit Guru header with checking, current, outdated, retry, and one-click install states.
