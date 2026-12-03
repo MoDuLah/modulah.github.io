@@ -57,6 +57,13 @@
 
 - **Miscellaneous**: Release Pit Guru profile and race stats integration
 
+## v1.2.6 (2026-12-03)
+
+### Miscellaneous
+
+- **Miscellaneous**: v2.4.4 - Speed up large-grid Records updates by indexing duplicate matches once per race. Preserve existing replacement rules and resolve Records thumbnails from car item IDs and relative legacy image paths.
+
+
 
 
 
