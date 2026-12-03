@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MoDuL's Pit Guru
 // @namespace    modul.torn.racing
-// @version      2.4.5
+// @version      2.4.6
 // @description  Live Torn race timing, gaps, sectors, speed and estimated telemetry analysis
 // @author       MoDuL
 // @copyright    2026 MoDuL. All rights reserved.
@@ -881,7 +881,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return bigRaceSafeModeStatus_();
     };
 
-    const MPG_VERSION = "2.4.5";
+    const MPG_VERSION = "2.4.6";
     const PIT_GURU_GREASYFORK_SCRIPT_ID = 578342;
     const PIT_GURU_GREASYFORK_API_URL = "https://api.greasyfork.org/en/scripts/578342.json";
     const PIT_GURU_GREASYFORK_PAGE_URL = "https://greasyfork.org/en/scripts/578342-modul-s-pit-guru";
@@ -1677,9 +1677,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             lastRaceId: ""
         };
     }
-    let predictionRenderModel = { key: "", scored: [] };
-    let predictionRenderBuildKey = "";
-    let predictionRenderBuildToken = 0;
+    let predictionRenderModel = null;
+    let predictionRenderJob = null;
+    let predictionRenderTargetKey = "";
     let storageJsonWorker = null;
     let storageJsonWorkerSequence = 0;
     const storageJsonWorkerPending = new Map();
@@ -2625,9 +2625,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         preRaceSummaryWorker = null;
         preRaceSummaryWorkerSequence = 0;
         preRaceSummaryAppliedSequence = 0;
-        predictionRenderModel = { key: "", scored: [] };
-        predictionRenderBuildKey = "";
-        predictionRenderBuildToken += 1;
+        resetPredictionRender_();
         resetScanCaches_();
         resetAnalysisRuntimeCaches_();
         perfReset_();
@@ -2755,6 +2753,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         }
 
         if (options.hard) {
+            resetPredictionRender_();
             clearPendingRender_();
             resetAnalysisRuntimeCaches_();
             gyroTraceByDriver.clear();
@@ -5467,8 +5466,6 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         });
         if (changed || raceIdChanged || metaChanged) {
             raceDataVisibleMatchCache = { key: "", at: 0, valid: false };
-            predictionRenderBuildKey = "";
-            predictionRenderBuildToken += 1;
             maybeAutoFetchDriverIntel_();
             markDirty_({ data: true, status: true });
             scheduleRender_();
@@ -15495,7 +15492,10 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         const countdownText = Number.isFinite(countdownSeconds) && countdownSeconds > 0
             ? `Race starts in: ${formatShortCountdown_(countdownSeconds)}`
             : "";
-        if (!analysis) return countdownText || "Waiting for racingData";
+        if (!analysis) {
+            const drivers = preRaceParticipants.length || directRacingDataParticipants.length;
+            return countdownText || (analysisMode === "predictions" && drivers ? `Pre-race grid · ${drivers} drivers` : "Waiting for racingData");
+        }
         if (canFull || raceIsFinished_()) {
             const finalText = liveTimerText_(elapsed, true);
             return `FINISHED - Final analysis ready${finalText ? ` (${finalText})` : ""}`;
@@ -15557,16 +15557,17 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             if (analysisMode === "predictions") {
                 const set = predictionDriverSet_();
                 if (status) status.textContent = set.drivers.length ? "PREDICTIONS · Pre-race grid" : "PREDICTIONS · Waiting for driver list";
-                const modelKey = set.drivers.length >= LARGE_FIELD_THRESHOLD ? predictionRenderModelKey_(set) : "";
-                const modelState = modelKey && predictionRenderModel.key === modelKey ? modelKey : "pending";
-                const predKey = `pre-race-predictions|${theme}|${useApiPredictions ? 1 : 0}|${useHistoryPredictions ? 1 : 0}|${driverIntelStatus}|${preRaceParticipantsKey}|${pgLocalTrackHistoryRenderKey_(set.trackName)}|model:${modelState}|focus:${analysisFocusMode}:${analysisFocusDriverId}:${analysisFocusDriverName}|heavy:${heavyRaceMode_() ? 1 : 0}:${heavyRaceShowAllDrivers ? 1 : 0}:${heavyRaceFullCardsEnabled ? 1 : 0}|safe:${bigRaceSafeModeActive_() ? 1 : 0}`;
+                const view = preparePredictionView_(set);
+                const displayKey = view?.displayKey || [driverIntelStatus, preRaceParticipantsKey, pgLocalTrackHistoryRenderKey_(set.trackName)].join("|");
+                const predKey = `pre-race-predictions|${theme}|${enablePredictions}|${useApiPredictions}|${useHistoryPredictions}|${displayKey}|focus:${analysisFocusMode}:${analysisFocusDriverId}:${analysisFocusDriverName}|heavy:${heavyRaceMode_()}:${heavyRaceShowAllDrivers}:${heavyRaceFullCardsEnabled}|safe:${bigRaceSafeModeActive_()}`;
                 if (body.dataset.renderKey !== predKey) {
                     body.dataset.renderKey = predKey;
-                    body.innerHTML = analysisStageHtml_(0, false) + renderPredictionsMode_(set);
+                    body.innerHTML = analysisStageHtml_(0, false) + renderPredictionsMode_(set, view);
                     bindAnalysisBodyActions_(body);
                     recordRenderInstrumentation_(true);
                     statusOnlyRenderPending = false;
                 }
+                updatePredictionProgress_(body, view);
                 updateAnalysisStageStatus_(body, 0, false);
                 return true;
             }
@@ -15619,6 +15620,8 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             return true;
         }
         const renderBucket = analysisRenderBucket_(elapsed, canFull);
+        const predictionSet = analysisMode === "predictions" && enablePredictions ? predictionDriverSet_() : null;
+        const predictionView = predictionSet ? preparePredictionView_(predictionSet) : null;
         const renderKey = [
             analysis.raceId || analysis.trackName || "race",
             analysisMode,
@@ -15632,9 +15635,9 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             telemetryActive ? 1 : 0,
             useApiPredictions ? 1 : 0,
             useHistoryPredictions ? 1 : 0,
-            analysisMode === "predictions" ? driverIntelStatus : "",
-            analysisMode === "predictions" && fieldSize_() >= LARGE_FIELD_THRESHOLD ? predictionRenderModel.key : "",
-            (analysisMode === "predictions" || analysisMode === "driver") ? pgLocalTrackHistoryRenderKey_(analysis?.trackName || raceMeta?.track || "") : "",
+            predictionSet ? predictionView?.displayKey || driverIntelStatus : "",
+            (analysisMode === "driver" || (predictionSet && !predictionView)) ? pgLocalTrackHistoryRenderKey_(analysis?.trackName || raceMeta?.track || "") : "",
+            analysisMode === "predictions" ? enablePredictions : "",
             analysis?.routeModel ? "route" : "noroute",
             body.dataset.gyroDriver || "",
             `focus:${analysisFocusMode}:${analysisFocusDriverId}:${analysisFocusDriverName}`,
@@ -15643,6 +15646,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             `agg:${analysis.sectorWinsReady ? 1 : 0}:${analysis.leadStatsReady ? 1 : 0}:${aggregatesReady ? 1 : 0}:${aggregateWorkerLastStatus}`
         ].join("|");
         if (body.dataset.renderKey === renderKey) {
+            updatePredictionProgress_(body, predictionView);
             updateAnalysisStageStatus_(body, elapsed, canFull);
             if (analysisMode === "gyro") updateGyroLive_(body, elapsed);
             recordRenderInstrumentation_(false);
@@ -15659,7 +15663,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             gyro: renderGyroMode_,
             summary: renderSummaryMode_,
             driver: renderDriverStatsMode_,
-            predictions: renderPredictionsMode_
+            predictions: () => renderPredictionsMode_(predictionSet, predictionView)
         }[analysisMode] || renderGapsMode_)(elapsed, canFull);
         if (analysisMode === "laprec" && patchLapRecordingHtml_(body, html)) {
             body.dataset.renderKey = renderKey;
@@ -15671,6 +15675,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         }
         body.dataset.renderKey = renderKey;
         body.innerHTML = analysisStageHtml_(elapsed, canFull) + html;
+        updatePredictionProgress_(body, predictionView);
         bindAnalysisBodyActions_(body);
         if (analysisMode === "gyro") updateGyroLive_(body, elapsed);
         recordRenderInstrumentation_(true);
@@ -17306,55 +17311,97 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         return `${statusNote}${renderTable_(["Car image + Car name","Driver (RS)","Grid","Races Here","Avg Finish","Wins","Podiums","Crashes","Best Lap","Best Race","Risk","Last Seen"], rows, emptyText, label, { helpText })}`;
     }
 
-    function predictionRenderModelKey_(set) {
-        const drivers = Array.isArray(set?.drivers) ? set.drivers : [];
-        const driverShape = drivers.map(d => `${d?.driverId || ""}:${d?.name || ""}:${d?.car || ""}:${Number.isFinite(Number(d?.racingSkill)) ? Number(d.racingSkill) : ""}`).join("|");
-        return hash32_([
-            set?.trackName || "",
-            driverShape,
-            useApiPredictions ? 1 : 0,
-            useHistoryPredictions ? 1 : 0,
-            driverIntelStatus || "",
-            pgLocalTrackHistoryRenderKey_(set?.trackName || "")
-        ].join("\n"));
+    function resetPredictionRender_() {
+        predictionRenderModel = null;
+        predictionRenderJob = null;
+        predictionRenderTargetKey = "";
     }
 
-    function schedulePredictionRenderModel_(set, key) {
-        if (!key || predictionRenderBuildKey === key) return;
-        predictionRenderBuildKey = key;
-        const token = ++predictionRenderBuildToken;
-        const drivers = Array.isArray(set?.drivers) ? set.drivers.slice() : [];
-        const trackName = String(set?.trackName || "");
+    function predictionRenderScope_(trackName) {
+        return [
+            activeRaceIdForCleanup_(), makeTrackLookupKey_(trackName),
+            useApiPredictions, useHistoryPredictions
+        ].join("|");
+    }
+
+    function predictionRenderModelKey_(set, scope) {
+        const driverShape = set.drivers.map(d => `${d?.driverId || ""}:${d?.name || ""}:${d?.car || ""}:${Number.isFinite(Number(d?.racingSkill)) ? Number(d.racingSkill) : ""}`).join("|");
+        return hash32_([scope, set.source, driverShape, driverIntelStatus, pgLocalTrackHistoryRenderKey_(set.trackName)].join("\n"));
+    }
+
+    function preparePredictionView_(set) {
+        if (enablePredictions && useHistoryPredictions && set.drivers.length && set.trackName) pgLocalEnsureTrackHistory_(set.trackName).catch(() => {});
+        if (!enablePredictions || !PHASE_REWRITE_FLAGS.chunkedLargeGridPredictions || set.drivers.length < LARGE_FIELD_THRESHOLD) {
+            predictionRenderTargetKey = "";
+            return null;
+        }
+        const scope = predictionRenderScope_(set.trackName);
+        const key = predictionRenderModelKey_(set, scope);
+        predictionRenderTargetKey = key;
+        const model = predictionRenderModel?.scope === scope ? predictionRenderModel : null;
+        if (key !== model?.key) schedulePredictionRenderModel_(set, key, scope);
+        return {
+            displayKey: model?.key || "loading",
+            scored: model?.scored,
+            progress: model?.key === key ? "" : model
+                ? `Updating predictions for ${set.drivers.length} drivers. Showing the previous forecast.`
+                : "Calculating large-grid predictions..."
+        };
+    }
+
+    function updatePredictionProgress_(body, view) {
+        if (!view) return;
+        const status = body.querySelector(".mpg-prediction-progress");
+        if (!status) return;
+        if (status.textContent !== view.progress) status.textContent = view.progress;
+        status.hidden = !view.progress;
+    }
+
+    function schedulePredictionRenderModel_(set, key, scope) {
+        if (predictionRenderJob) return;
+        const job = {};
+        predictionRenderJob = job;
+        const drivers = set.drivers.map(d => ({ ...d }));
+        const trackName = set.trackName;
         (async () => {
+            await yieldToMain_();
+            if (predictionRenderJob !== job) return;
             const started = perfNow_();
             const ranked = [];
             await runBatched_(drivers, d => {
-                ranked.push({ d, score: predictionScoreForDriver_(d, drivers, trackName) });
+                if (predictionRenderJob === job) ranked.push({ d, score: predictionScoreForDriver_(d, drivers, trackName) });
             });
+            if (predictionRenderJob !== job) return;
             ranked.sort((a, b) => b.score - a.score);
             ranked.forEach((row, index) => { row.predictedPos = index + 1; });
-            rememberPredictionSnapshot_(ranked, trackName);
             const scored = [];
             await runBatched_(ranked, x => {
+                if (predictionRenderJob !== job) return;
                 const intel = useApiPredictions ? (x.d.driverIntel || getDriverIntelForDriver_(x.d)) : null;
                 if (intel && !x.d.driverIntel) x.d.driverIntel = intel;
                 const skill = Number.isFinite(x.d.racingSkill) ? x.d.racingSkill : intel?.racingSkill;
                 const history = useHistoryPredictions ? getDriverTrackHistory_(x.d.driverId, x.d.name, trackName) : null;
                 scored.push(Object.assign({}, x, { intel, skill, history, displayScore: Math.max(0.01, x.score) }));
             });
-            if (token !== predictionRenderBuildToken || key !== predictionRenderBuildKey) return;
-            predictionRenderModel = { key, scored };
-            predictionRenderBuildKey = "";
+            if (predictionRenderJob !== job || !isRaceCaptureRoute_() || predictionRenderScope_(trackName) !== scope) return;
+
+            const matchesCurrentGrid = key === predictionRenderTargetKey;
+            if (matchesCurrentGrid || (predictionRenderTargetKey && predictionRenderModel?.scope !== scope)) {
+                predictionRenderModel = { key, scope, scored };
+            }
+            if (matchesCurrentGrid) rememberPredictionSnapshot_(ranked, trackName);
             perfRecord_("predictions.largeGrid.build", perfNow_() - started, { drivers: drivers.length, yielded: true });
-            markDirty_({ data: true });
-            scheduleRender_();
-        })().catch(error => {
-            if (token === predictionRenderBuildToken) predictionRenderBuildKey = "";
+        })().then(() => {
+            if (predictionRenderJob !== job) return;
+            predictionRenderJob = null;
+            if (isRaceCaptureRoute_()) scheduleRender_({ data: true });
+        }).catch(error => {
+            if (predictionRenderJob === job) predictionRenderJob = null;
             if (debugEnabled) console.warn(TAG, "large-grid prediction build failed", error);
         });
     }
 
-    function renderPredictionsMode_(providedSet = null) {
+    function renderPredictionsMode_(providedSet = null, view = null) {
         if (!enablePredictions) return `<div class="mpg-note">Pre-race predictions are disabled in Settings.</div>`;
         const rawSet = providedSet && typeof providedSet === "object" && Array.isArray(providedSet.drivers)
             ? providedSet
@@ -17367,15 +17414,11 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         if (!set.drivers.length) {
             return `<div class="mpg-note">Waiting for the race driver list. Predictions appear as soon as Pit Guru can see participants, before the race starts.</div>`;
         }
-        if (useHistoryPredictions && set.trackName) pgLocalEnsureTrackHistory_(set.trackName).catch(() => {});
-        let scored = [];
-        if (set.drivers.length >= LARGE_FIELD_THRESHOLD && PHASE_REWRITE_FLAGS.chunkedLargeGridPredictions) {
-            const modelKey = predictionRenderModelKey_(set);
-            if (predictionRenderModel.key !== modelKey) {
-                schedulePredictionRenderModel_(set, modelKey);
-                return `<div class="mpg-note">Calculating large-grid predictions...</div>`;
-            }
-            scored = predictionRenderModel.scored || [];
+        const progress = view ? '<div class="mpg-note mpg-prediction-progress" role="status" hidden></div>' : "";
+        let scored = view?.scored;
+        if (view && !scored) return progress;
+        if (scored) {
+            set.drivers = scored.map(row => row.d);
         } else {
             scored = rankedPredictionDrivers_(set.drivers, set.trackName).map(x => {
                 const intel = useApiPredictions ? (x.d.driverIntel || getDriverIntelForDriver_(x.d)) : null;
@@ -17422,7 +17465,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             ? `<div class="mpg-note">Past Races on Track is skipped for huge pre-race grids to keep Torn responsive. Saved history still contributes to prediction scores when available.</div>`
             : renderPredictionPastRacesTable_(scored.map(x => x.d), set.trackName || "");
         const predictionHelpText = `${sourceNote}${apiNote}${rsNote}${historyNote}`.trim();
-        return `${focusedWindowNote_(predWin, "Predictions")}${renderTable_(["Predicted Pos","Car image + Car name","Driver (RS)","Win Chance","Podium Chance","Expected Position","Confidence","Intel","Starts","Wins","Priors","Avg Pos","Risk"], rows, "Waiting for prediction data...", "Predictions", { helpText: predictionHelpText, windowed: predWin.windowed })}${historyTable}`;
+        return `${progress}${focusedWindowNote_(predWin, "Predictions")}${renderTable_(["Predicted Pos","Car image + Car name","Driver (RS)","Win Chance","Podium Chance","Expected Position","Confidence","Intel","Starts","Wins","Priors","Avg Pos","Risk"], rows, "Waiting for prediction data...", "Predictions", { helpText: predictionHelpText, windowed: predWin.windowed })}${historyTable}`;
     }
 
     function ensureUi_() {

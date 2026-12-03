@@ -1,17 +1,3 @@
-## v2.4.5 (2026-12-03)
-
-### Bug Fixes
-
-- **Bug Fix**: satisfy Pit Guru changed-line lint
-
-### Miscellaneous
-
-- **Miscellaneous**: v2.4.5 - Keep Pit Guru responsive on large grids. Capture entrants during the countdown, build timing and pack replays in a worker, and skip analysis redraws while minimized. Pre-finish preview still controls when results appear.
-- **Miscellaneous**: v2.4.2 - GreasyFork update checking and synchronized Hub publication. Pit Guru now shows checking, current, outdated, and retry states in its header and opens only its trusted GreasyFork installer. Every release now refreshes the VM Hub feed and GitHub Pages snapshot after GreasyFork confirms the version.
-- **Miscellaneous**: Fix Pit Guru changed-line lint
-- **Miscellaneous**: Release Pit Guru 2.4.1 records and profile fixes
-
-
 MoDuL's Pit Guru Changelog
 ==========================
 
@@ -19,6 +5,7 @@ Project status (2026-12-03)
 ---------------------------
 - MoDuL's Pit Guru is now the public-facing successor project to Lap Recorder on MoDuL's Hub.
 - The supporter userscript installer is at https://greasyfork.org/en/scripts/578342-modul-s-pit-guru.
+- v2.4.6 keeps the previous Predictions table visible while a changing pre-race grid is recalculated and displays the new entrant count.
 - v2.4.5 keeps the launcher responsive in large races by deferring the preview-off timing build until race start, moving large-race timing and replay packing to a worker, and skipping analysis redraws while minimized.
 - v2.4.4 indexes record identities once per race update to avoid repeated scans of saved Records on large grids. It also resolves Records thumbnails from explicit car item IDs and relative legacy image paths.
 - v2.4.3 repairs blank Records thumbnails by migrating retired Torn `/assets/cars/{id}.png` paths to canonical item images.
@@ -77,6 +64,11 @@ Project status (2026-12-03)
 - Removed license serials from every Discord-facing activation message; purchases, admin grants, test purchases, and raffle prizes now confirm account-linked access and show the exact expiry with live time remaining.
 - Removed the obsolete `/licensecheck` serial-entry command.
 - Changed purchase payment references to the compact `!#PRODUCT-ORDERID` format while retaining verification support for existing pending orders using the legacy spaced format.
+
+v2.4.6
+------
+- Keep the last completed Predictions table visible while racers join and label the refresh with the current grid size.
+- Run one large-grid forecast at a time and keep old forecasts out of a new race.
 
 v2.4.5
 ------
