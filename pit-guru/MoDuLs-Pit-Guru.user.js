@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MoDuL's Pit Guru
 // @namespace    modul.torn.racing
-// @version      2.4.4
+// @version      2.4.5
 // @description  Live Torn race timing, gaps, sectors, speed and estimated telemetry analysis
 // @author       MoDuL
 // @copyright    2026 MoDuL. All rights reserved.
@@ -881,7 +881,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         return bigRaceSafeModeStatus_();
     };
 
-    const MPG_VERSION = "2.4.4";
+    const MPG_VERSION = "2.4.5";
     const PIT_GURU_GREASYFORK_SCRIPT_ID = 578342;
     const PIT_GURU_GREASYFORK_API_URL = "https://api.greasyfork.org/en/scripts/578342.json";
     const PIT_GURU_GREASYFORK_PAGE_URL = "https://greasyfork.org/en/scripts/578342-modul-s-pit-guru";
@@ -1000,7 +1000,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         }
     }
 
-    const PitGuruRaceEngine = (() => {
+    function createPitGuruRaceEngine_(normalizeCar) {
         function n_(value, fallback = NaN) {
             const n = Number(value);
             return Number.isFinite(n) ? n : fallback;
@@ -1092,7 +1092,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             return out;
         }
 
-        function parseRaceData(dataParsed, options = {}) {
+        function* parseRaceDataSteps(dataParsed, options = {}) {
             const raceData = dataParsed?.raceData || dataParsed || {};
             const trackData = raceData.trackData || {};
             const trackIntervals = (trackData.intervals || [])
@@ -1107,7 +1107,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             const decoded = suppliedIntervals && typeof suppliedIntervals === "object"
                 ? suppliedIntervals
                 : decodeDriverIntervals(raceData.cars || {});
-            const drivers = Object.entries(decoded).map(([playername, intervals], index) => {
+            const drivers = [];
+            for (const [playername, intervals] of Object.entries(decoded)) {
+                const index = drivers.length;
                 const info = carInfo[playername] || {};
                 const finalSeconds = intervals.reduce((sum, v) => sum + v, 0);
                 const key = String(info.userID || info.userId || info.id || playername || index);
@@ -1115,7 +1117,7 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
                     key,
                     userID: String(info.userID || info.userId || info.id || ""),
                     name: String(info.playername || info.playerName || info.name || playername || `Driver ${index + 1}`).trim(),
-                    car: toOgCarName_(info.car || info.carTitle || info.car_title || ""),
+                    car: normalizeCar(info.car || info.carTitle || info.car_title || ""),
                     carImg: String(info.carImg || info.carImage || info.car_image || "").trim(),
                     colorIndex: n_(info.color, index + 1),
                     startPosition: index + 1,
@@ -1131,8 +1133,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
                 driver.lapTimes = calculateLapTimes(driver, trackPieces);
                 driver.sectorTimes = calculateSectors(driver, trackPieces);
                 driver.bestLapSeconds = driver.lapTimes.length ? Math.min(...driver.lapTimes.map(x => x.seconds)) : null;
-                return driver;
-            });
+                drivers.push(driver);
+                yield;
+            }
             return {
                 raceId: String(dataParsed?.raceID || dataParsed?.raceId || raceData.raceID || raceData.raceId || ""),
                 trackData,
@@ -1294,7 +1297,8 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
         }
 
         return {
-            parseRaceData,
+            parseRaceData: (...args) => finishRaceWork_(parseRaceDataSteps(...args)),
+            parseRaceDataSteps,
             decodeDriverIntervals,
             calculateLapTimes,
             calculateSectors,
@@ -1307,7 +1311,9 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
             gapToLeaderAt,
             firstIndexAtOrAfter: engineFirstIndexAtOrAfter_
         };
-    })();
+    }
+
+    const PitGuruRaceEngine = createPitGuruRaceEngine_(toOgCarName_);
 
     /* ============================
      * STORAGE
@@ -1629,6 +1635,12 @@ Unauthorized copying, modification, redistribution, or commercial use is prohibi
     let driverIntelPoolStableAt = 0;
     let latestRaceDataPayload = null;
     let analysis = null;
+    let raceTimingJob = null;
+    const raceTimingFailedPayloads = new WeakSet();
+    const raceDataIdentityByPayload = new WeakMap();
+    const raceDataTimingReadyPayloads = new WeakSet();
+    const raceDataReceiptTimes = new WeakMap();
+    const deferredHostedRacePayloads = new WeakSet();
     let directCurrentRaceId = "";
     let raceDataDirectFetchAt = 0;
     let raceDataDirectFetchActive = false;
@@ -2304,6 +2316,120 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         return rows.length;
     }
 
+    function finishRaceWork_(steps) {
+        let result = steps.next();
+        while (!result.done) result = steps.next();
+        return result.value;
+    }
+
+    function createRaceWorkSteps_(kind, input, engine, normalizeCar) {
+        return kind === "pack"
+            ? packReplayTimingSteps_(input)
+            : buildRaceTimingSteps_(input, engine, normalizeCar);
+    }
+
+    function raceWorkWorkerSource_() {
+        const functions = [
+            createPitGuruRaceEngine_, finishRaceWork_, createRaceWorkSteps_,
+            buildRaceTimingSteps_, decodeRaceCarSteps_, buildDriverTimingIndexes_,
+            normalizeDriverName_, safeNum_, cumulative_, getCompletedFullLaps_, isLapComplete_, getValidLapTimes_,
+            extractSegmentDistances_, makeSectorSplitIndexes_, calibrateLongitudinalG_, minFinite_, maxFinite_, stdDev_,
+            packReplayTimingSteps_, pgPlayerDecodedIntervalsPreview_, pgPlayerPackIntervals_, pgPlayerBytesToBase64_,
+            transferRaceTiming_
+        ];
+        return functions.map(fn => fn.toString()).join("\n") + `
+            const normalizeCar = name => String(name || "").trim();
+            const engine = createPitGuruRaceEngine_(normalizeCar);
+            self.onmessage = ({ data: { kind, input } }) => {
+                try {
+                    const value = finishRaceWork_(createRaceWorkSteps_(kind, input, engine, normalizeCar));
+                    const transfer = kind === "timing" && value ? transferRaceTiming_(value) : [];
+                    self.postMessage({ value }, transfer);
+                }
+                catch (error) { self.postMessage({ error: String(error?.message || error) }); }
+            };
+        `;
+    }
+
+    function transferRaceTiming_(timing) {
+        const converted = new Map();
+        const toBuffer = values => {
+            if (!converted.has(values)) converted.set(values, Float64Array.from(values));
+            return converted.get(values);
+        };
+        const convert = (driver, keys) => {
+            for (const key of keys) {
+                if (driver[key]) driver[key] = toBuffer(driver[key]);
+            }
+        };
+        for (const driver of timing.drivers) {
+            convert(driver, [
+                "segmentTimes", "segmentDistancesMeters", "cumulativeTimes", "cumulativeDistances",
+                "_mpgSpeedMpsBySegment", "_mpgLongGBySegment"
+            ]);
+        }
+        for (const driver of timing.engineModel?.drivers || []) {
+            convert(driver, ["intervalsSeconds", "cumulativeSeconds", "cumulativeDistanceRaw"]);
+        }
+        return Array.from(converted.values(), values => values.buffer);
+    }
+
+    function runRaceWorkInWorker_(kind, input, signal) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(new Blob([raceWorkWorkerSource_()], { type: "text/javascript" }));
+            let worker;
+            let timeout;
+            const abort = () => finish(signal.reason);
+            const finish = (error, value) => {
+                clearTimeout(timeout);
+                signal?.removeEventListener("abort", abort);
+                worker?.terminate();
+                URL.revokeObjectURL(url);
+                if (error) reject(error);
+                else resolve(value);
+            };
+            try {
+                signal?.throwIfAborted();
+                worker = new Worker(url);
+                signal?.addEventListener("abort", abort, { once: true });
+                timeout = setTimeout(() => finish(new Error("Race worker timed out")), 20000);
+                worker.onmessage = ({ data }) => finish(data.error ? new Error(data.error) : null, data.value);
+                worker.onerror = event => {
+                    event.preventDefault();
+                    finish(new Error(event.message || "Race worker failed"));
+                };
+                worker.onmessageerror = () => finish(new Error("Race worker response could not be read"));
+                worker.postMessage({ kind, input });
+            } catch (error) {
+                finish(error);
+            }
+        });
+    }
+
+    async function runRaceWork_(kind, input, signal) {
+        if (typeof Worker === "function" && typeof URL.createObjectURL === "function") {
+            try {
+                const value = await runRaceWorkInWorker_(kind, input, signal);
+                return { value, workerUsed: true };
+            } catch (error) {
+                signal?.throwIfAborted();
+                if (debugEnabled) console.debug(TAG, "Race worker unavailable, processing in slices", kind, error);
+            }
+        }
+        const steps = createRaceWorkSteps_(kind, input, PitGuruRaceEngine, toOgCarName_);
+        await yieldToMain_();
+        let sliceStarted = perfNow_();
+        for (;;) {
+            signal?.throwIfAborted();
+            const result = steps.next();
+            if (result.done) return { value: result.value, workerUsed: false };
+            if (shouldYieldToMain_(sliceStarted, 12)) {
+                await yieldToMain_();
+                sliceStarted = perfNow_();
+            }
+        }
+    }
+
     function perfRecord_(name, ms, meta = {}) {
         if (!PHASE_REWRITE_FLAGS.instrumentation || !name || !Number.isFinite(Number(ms))) return;
         const key = String(name);
@@ -2479,6 +2605,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         pgLocalRecordsCache = { key: "", rows: [], fetchedAt: 0, loading: false, error: "" };
 
         latestRaceDataPayload = null;
+        cancelRaceTimingJob_();
         analysis = null;
         directCurrentRaceId = "";
         preRaceParticipants = [];
@@ -3115,6 +3242,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         latestRaceDataPayload = null;
         raceDataReceivedPerfMs = 0;
         raceDataCurrentTimeAtReceive = NaN;
+        cancelRaceTimingJob_();
         analysis = null;
         liveLoopRenderKey = "";
         analysisFocusMode = "auto";
@@ -4131,15 +4259,21 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
 
     function bigRaceCacheIdentity_(payload) {
         const p = getRacePayload_(payload) || payload || {};
+        const cached = raceDataIdentityByPayload.get(p);
+        if (cached && cached.cars === p.cars && cached.trackData === p.trackData) return cached;
         const signature = raceDataStaticSignature_(p);
         const raceId = directRaceIdFromPayload_(p) || extractRaceIdFromPayloadOrUrl_(p) || raceDataPayloadKey_(p);
         const heavy = heavyRaceStatsFromPayload_(p);
-        return {
+        const identity = {
             key: `${raceId || "race"}:${signature}`,
             raceId: String(raceId || "").trim(),
             signature,
-            heavy
+            heavy,
+            cars: p.cars,
+            trackData: p.trackData
         };
+        raceDataIdentityByPayload.set(p, identity);
+        return identity;
     }
 
     function persistBigRaceRawPayload_(raw) {
@@ -4441,18 +4575,66 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
     }
 
     function raceDataUsableForAnalysis_(payload) {
-        return !!((getRacePayload_(payload) || payload || {})?.cars) && pgPlayerPayloadHasDecodableIntervals_(payload);
+        return pgPlayerPayloadHasDecodableIntervals_(payload);
+    }
+
+    function deferHeavyRaceWork_(payload, heavy = bigRaceCacheIdentity_(payload).heavy.heavyRace) {
+        if (!heavy || allowPreFinishPreview || isReplayPage_()) return false;
+        const time = payload.timeData || {};
+        const received = raceDataReceiptTimes.get(payload.cars);
+        const sinceReceipt = Number.isFinite(received) ? (performance.now() - received) / 1000 : 0;
+        const start = Number(time.timeStarted);
+        const current = Number(time.currentTime);
+        if (Number.isFinite(start) && start > 0 && Number.isFinite(current) && current > 0) return current + sinceReceipt < start;
+        const countdown = Number(time.timeLeftToStart);
+        return Number.isFinite(countdown) && countdown > sinceReceipt;
+    }
+
+    function cancelRaceTimingJob_() {
+        raceTimingJob?.controller.abort();
+        raceTimingJob = null;
     }
 
     function maybeBuildAnalysisFromRaceData_(payload, source = "") {
         const p = getRacePayload_(payload) || payload || null;
-        if (!p?.cars) return null;
+        if (!p?.cars || raceTimingFailedPayloads.has(p)) return null;
         if (analysis?.payload === p) return analysis;
-        if (!raceDataUsableForAnalysis_(p)) {
-            if (debugEnabled) console.debug(TAG, "analysis build deferred until timing intervals are available", source || "");
-            return null;
+        if (raceTimingJob?.payload.cars === p.cars || !raceDataUsableForAnalysis_(p)) return null;
+        if (!raceDataReceiptTimes.has(p.cars)) raceDataReceiptTimes.set(p.cars, performance.now());
+        const { heavy } = bigRaceCacheIdentity_(p);
+        if (deferHeavyRaceWork_(p, heavy.heavyRace)) return null;
+
+        const started = perfNow_();
+        const context = raceTimingContext_(p);
+        const input = { payload: p, laps: context.laps, lapMeters: context.lapMeters, raceIndexes: context.raceIndexes };
+        cancelRaceTimingJob_();
+        if (!heavy.heavyRace) {
+            const timing = finishRaceWork_(buildRaceTimingSteps_(input, PitGuruRaceEngine, toOgCarName_));
+            return applyRaceTiming_(p, context, timing, started, false);
         }
-        return buildAnalysisFromRaceData_(p);
+
+        const job = { payload: p, controller: new AbortController() };
+        raceTimingJob = job;
+        runRaceWork_("timing", input, job.controller.signal).then(({ value, workerUsed }) => {
+            if (raceTimingJob !== job || !isRaceCaptureRoute_() || deferHeavyRaceWork_(p, true)) return;
+            const pageId = getRaceId_();
+            const raceId = directRaceIdFromPayload_(p);
+            if ((latestRaceDataPayload && latestRaceDataPayload !== p) || (pageId && raceId && pageId !== raceId)) return;
+            if (!applyRaceTiming_(p, context, value, started, workerUsed)) return;
+            maybeSwitchReplayAnalysisMode_(p, source);
+            if (deferredHostedRacePayloads.delete(p)) cacheCapturedRaceForPlayer_(p, source);
+            maybeNotifyFinalAnalysis_();
+            markDirty_({ data: true, layout: true, status: true });
+            scheduleRender_();
+        }).catch(error => {
+            if (!job.controller.signal.aborted) {
+                raceTimingFailedPayloads.add(p);
+                if (debugEnabled) console.warn(TAG, "Race timing build failed", source, error);
+            }
+        }).finally(() => {
+            if (raceTimingJob === job) raceTimingJob = null;
+        });
+        return null;
     }
 
     function updateRaceDataLightweightFields_(target, source) {
@@ -4482,7 +4664,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
 
     function maybeSkipDuplicateRaceDataPayload_(payload, raceId) {
         const key = raceDataFetchRaceKey_(raceId, payload);
-        const signature = raceDataStaticSignature_(payload);
+        const { signature } = bigRaceCacheIdentity_(payload);
         const state = raceDataAcceptedState_(key);
         if (state.accepted && state.signature && state.signature === signature) {
             state.duplicatePayloadsSkipped += 1;
@@ -4493,6 +4675,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
             state.complete = state.complete || raceDataStatusFinished_(state.payload || payload);
             raceDataReceivedPerfMs = performance.now();
             raceDataCurrentTimeAtReceive = Number((state.payload || payload)?.timeData?.currentTime);
+            raceDataReceiptTimes.set((state.payload || payload).cars, raceDataReceivedPerfMs);
             state.warmRestored = false;
             state.verifiedAt = Date.now();
             raceDataWarmRestoreState.verifiedAt = state.verifiedAt;
@@ -4627,8 +4810,12 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         const p = getRacePayload_(payload) || payload || {};
         const cars = p?.cars || p?.raceData?.cars || {};
         if (!cars || typeof cars !== "object") return false;
+        if (raceDataTimingReadyPayloads.has(p)) return true;
         for (const encoded of Object.values(cars)) {
-            if (pgPlayerDecodedIntervalsPreview_(encoded).length > 1) return true;
+            if (pgPlayerDecodedIntervalsPreview_(encoded).length > 1) {
+                raceDataTimingReadyPayloads.add(p);
+                return true;
+            }
         }
         return false;
     }
@@ -4675,24 +4862,31 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         saveJson_(STORE_HOSTED_TRACK_INTERVALS_KEY, Object.fromEntries(entries));
     }
 
-    function pgPlayerCompactTransport_(payload, includeTrackIntervals = false) {
-        const p = getRacePayload_(payload) || payload || {};
-        const meta = raceMetaFromPayload_(p, false);
-        const configuredLaps = extractLapsFromPayloadOrUi_(p);
-        const configuredType = raceTypeFromPayloadOrMeta_(p, "official");
+    function* packReplayTimingSteps_(sourceCars) {
         const decodedCars = {};
         let maxMillis = 0;
-        for (const [name, encoded] of Object.entries(p?.cars || {})) {
+        for (const [name, encoded] of Object.entries(sourceCars || {})) {
             const values = pgPlayerDecodedIntervalsPreview_(encoded);
-            if (!values.length) continue;
+            if (!values.length) { yield; continue; }
             decodedCars[name] = values;
             for (const value of values) maxMillis = Math.max(maxMillis, Math.round(value * 1000));
+            yield;
         }
         const width = maxMillis <= 65535 ? 2 : 4;
         const cars = {};
         for (const [name, values] of Object.entries(decodedCars)) {
             cars[name] = pgPlayerPackIntervals_(values, width);
+            yield;
         }
+        return { cars, width };
+    }
+
+    function pgPlayerCompactTransport_(payload, includeTrackIntervals = false, packed = null) {
+        const p = getRacePayload_(payload) || payload || {};
+        const meta = raceMetaFromPayload_(p, false);
+        const configuredLaps = extractLapsFromPayloadOrUi_(p);
+        const configuredType = raceTypeFromPayloadOrMeta_(p, "official");
+        const { cars, width } = packed || finishRaceWork_(packReplayTimingSteps_(p.cars));
         const carInfo = {};
         for (const [name, raw] of Object.entries(p?.carInfo || {})) {
             const info = raw && typeof raw === "object" ? raw : {};
@@ -4928,19 +5122,21 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
                     return { ok: true, cached: true, skipped: true, race: existing.race || { raceId: raceIdBeforeUpload } };
                 }
             }
+            const packWork = await runRaceWork_("pack", p.cars);
+            const compact = () => pgPlayerCompactTransport_(p, includeTrackIntervals, packWork.value);
             try {
-                result = await submit(session, pgPlayerCompactTransport_(p, includeTrackIntervals));
+                result = await submit(session, compact());
             } catch (error) {
                 if (error?.missingTrackIntervals && !includeTrackIntervals) {
                     includeTrackIntervals = true;
-                    result = await submit(session, pgPlayerCompactTransport_(p, true));
+                    result = await submit(session, compact());
                 } else {
                     const authFailure = error?.status === 401
                         || (error?.status === 403 && /verify your torn account|no verified pit guru session/i.test(String(error?.message || "")));
                     if (!authFailure) throw error;
                     pgClearHostedSession_();
                     session = await pgVerifyHostedSession_();
-                    result = await submit(session, pgPlayerCompactTransport_(p, includeTrackIntervals));
+                    result = await submit(session, compact());
                 }
             }
             if (result?.pending) {
@@ -5893,7 +6089,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         const td = payloadTimeData_();
         const start = Number(td.timeStarted);
         const now = currentRaceClockSeconds_();
-        if (Number.isFinite(start) && Number.isFinite(now) && now >= start) return true;
+        if (Number.isFinite(start) && Number.isFinite(now)) return now >= start;
         const left = Number(td.timeLeftToStart);
         return Number.isFinite(left) && raceDataCountdownSeconds_() <= 0;
     }
@@ -6143,7 +6339,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
             }
             if (maybeSkipDuplicateRaceDataPayload_(payload, payloadRid || pageRid || directCurrentRaceId)) {
                 const accepted = raceDataAcceptedState_(payloadRid || pageRid || directCurrentRaceId, false)?.payload || payload;
-                if (raceDataStatusFinished_(accepted)) {
+                if (raceDataStatusFinished_(accepted) && !deferHeavyRaceWork_(accepted)) {
                     pgPlayerCacheRaceData_(accepted, `${source || "captured-racingData"}-completion`, { finalRefresh: true }).catch(() => {});
                 }
                 if (analysis) syncRaceMetaFromAnalysis_();
@@ -6154,23 +6350,20 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
             latestRaceDataPayload = payload;
             if (usableForAnalysis) persistBigRaceRawPayload_(payload);
             raceDataReceivedPerfMs = performance.now();
+            raceDataReceiptTimes.set(payload.cars, raceDataReceivedPerfMs);
             raceDataCurrentTimeAtReceive = Number(payload?.timeData?.currentTime);
             clearedRaceDataKey = "";
-            if (usableForAnalysis) maybeBuildAnalysisFromRaceData_(payload, source || "captured-racingData");
-            maybeSwitchReplayAnalysisMode_(payload, source);
+            if (usableForAnalysis) {
+                if (deferHeavyRaceWork_(payload)) deferredHostedRacePayloads.add(payload);
+                else {
+                    maybeSwitchReplayAnalysisMode_(payload, source);
+                    cacheCapturedRaceForPlayer_(payload, source);
+                }
+                maybeBuildAnalysisFromRaceData_(payload, source || "captured-racingData");
+            }
             markPlayerRaceDataAvailable_();
             if (debugEnabled) console.log(TAG, "raceData captured", source || "", analysis);
-            pgPlayerCacheRaceData_(payload, source || "captured-racingData")
-                .then(() => { if (bigRaceObservationShouldPause_()) disconnectJoinRaceObserver_(); })
-                .catch(() => {});
-            const notifyKey = analysis?.raceId || raceDataPayloadKey_(analysis?.payload || payload);
-            if (shouldPopulateFinalAnalysisNow_() && notifyKey && finalAnalysisNotifiedForRaceId !== notifyKey) {
-                finalAnalysisNotifiedForRaceId = notifyKey;
-                if (getRaceContext_() === "replay") toast_("Pit Guru imported replay data: final leaderboard and analysis ready.");
-                else if (allowPreFinishPreview && !raceIsFinished_()) toast_("Preview mode enabled: final data shown from delivered race JSON.");
-                else toast_("Pit Guru final analysis ready.");
-                updateRecordsFromAnalysis_();
-            }
+            maybeNotifyFinalAnalysis_();
             maybeAutoFetchDriverIntel_();
             markDirty_({ data: true, layout: true, status: true });
             scheduleRender_();
@@ -6181,6 +6374,23 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         } finally {
             perfRecord_("capture.accept", perfNow_() - acceptPerfStart, { source: String(source || "") });
         }
+    }
+
+    function cacheCapturedRaceForPlayer_(payload, source) {
+        pgPlayerCacheRaceData_(payload, source || "captured-racingData")
+            .then(() => { if (bigRaceObservationShouldPause_()) disconnectJoinRaceObserver_(); })
+            .catch(() => {});
+    }
+
+    function maybeNotifyFinalAnalysis_() {
+        if (!analysis || !shouldPopulateFinalAnalysisNow_()) return;
+        const key = analysis.raceId || raceDataPayloadKey_(analysis.payload);
+        if (!key || key === finalAnalysisNotifiedForRaceId) return;
+        finalAnalysisNotifiedForRaceId = key;
+        if (getRaceContext_() === "replay") toast_("Pit Guru imported replay data: final leaderboard and analysis ready.");
+        else if (allowPreFinishPreview && !raceIsFinished_()) toast_("Preview mode enabled: final data shown from delivered race JSON.");
+        else toast_("Pit Guru final analysis ready.");
+        updateRecordsFromAnalysis_();
     }
 
     function installPageRaceDataBridge_() {
@@ -6477,6 +6687,10 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
     }
 
     function decodeRaceCars_(payload) {
+        return finishRaceWork_(decodeRaceCarSteps_(payload, toOgCarName_));
+    }
+
+    function* decodeRaceCarSteps_(payload, normalizeCar) {
         const cars = payload?.cars || payload?.raceData?.cars || {};
         const findRacer = (name, index) => {
             const sources = [payload?.racers, payload?.drivers, payload?.carInfo, payload?.raceData?.racers, payload?.raceData?.drivers, payload?.raceData?.carInfo];
@@ -6500,26 +6714,30 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
             }
             return {};
         };
-        return Object.entries(cars).map(([name, encoded], index) => {
+        const drivers = [];
+        for (const [index, [name, encoded]] of Object.entries(cars).entries()) {
             let segmentTimes = [];
             try {
                 const decoded = typeof encoded === "string" ? atob(encoded) : "";
                 segmentTimes = decoded.split(",").map(Number).filter(v => Number.isFinite(v) && v > 0);
             } catch {}
+            if (!segmentTimes.length) { yield; continue; }
             const racer = findRacer(name, index);
             const isCurrentUser = normalizeDriverName_(payload?.user?.playername) === normalizeDriverName_(name);
-            return {
+            drivers.push({
                 raceDataKey: String(name || ""),
                 name: String(racer.playername || racer.playerName || racer.name || name || `Driver ${index + 1}`),
                 racingSkill: safeNum_(racer.racingSkill ?? racer.racing_skill ?? racer.skill ?? (isCurrentUser ? payload?.user?.racinglevel : NaN), NaN),
                 itemID: racer.itemID || racer.itemId || racer.item_id || racer.imteID || racer.carItemID || racer.carItemId || "",
-                car: toOgCarName_(racer.car || racer.carTitle || racer.car_title || ""),
+                car: normalizeCar(racer.car || racer.carTitle || racer.car_title || ""),
                 carImg: String(racer.carImg || racer.carImage || racer.car_image || ""),
                 driverId: String(racer.driverId || racer.userID || racer.userId || racer.userid || racer.user_id || racer.playerId || racer.player_id || racer.profileId || racer.profile_id || racer.tornId || racer.torn_id || racer.xid || racer.id || ""),
                 startPosition: index + 1,
                 segmentTimes
-            };
-        }).filter(d => d.segmentTimes.length);
+            });
+            yield;
+        }
+        return drivers;
     }
 
     function extractSegmentDistances_(payload, segmentsPerLap, lapMeters) {
@@ -6749,13 +6967,13 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
     }
 
     function getCompletedFullLaps_(driver, segmentsPerLap) {
-        const actualSegments = Array.isArray(driver?.segmentTimes) ? driver.segmentTimes.length : 0;
+        const actualSegments = driver?.segmentTimes?.length || 0;
         return Math.floor(actualSegments / Math.max(1, segmentsPerLap));
     }
 
     function isLapComplete_(driver, lapIndex, segmentsPerLap) {
         const endExclusive = lapIndex * segmentsPerLap + segmentsPerLap;
-        return Array.isArray(driver?.segmentTimes) && driver.segmentTimes.length >= endExclusive;
+        return (driver?.segmentTimes?.length || 0) >= endExclusive;
     }
 
     function getValidLapTimes_(driver, segmentsPerLap) {
@@ -6776,49 +6994,36 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
         return [s1, Math.min(segmentsPerLap - 1, s2), segmentsPerLap];
     }
 
-    function buildAnalysisFromRaceData_(payload) {
-        const analysisPerfStart = perfNow_();
-        try {
-        let stagePerfStart = perfNow_();
-        const decoded = decodeRaceCars_(payload);
-        perfRecord_("analysis.build.decode", perfNow_() - stagePerfStart, { drivers: decoded.length });
+    function* buildRaceTimingSteps_({ payload, laps, lapMeters, raceIndexes }, engine, normalizeCar) {
+        let started = performance.now();
+        const decoded = yield* decodeRaceCarSteps_(payload, normalizeCar);
+        const phases = { decode: performance.now() - started };
         if (!decoded.length) return null;
-        const trackName = extractTrackNameFromPayloadOrMeta_(payload);
-        const trackKey = makeTrackLookupKey_(trackName);
-        const trackMeta = TRACK_META[trackKey] || null;
-        const laps = extractLapsFromPayloadOrUi_(payload);
-        const heavyStats = heavyRaceStatsFromPayload_(payload);
-        const bigRaceIdentity = bigRaceCacheIdentity_(payload);
-        lastHeavyRaceStats = heavyStats;
-        if (heavyStats.heavyRace) persistBigRaceRawPayload_(payload);
+
+        started = performance.now();
         let engineModel = null;
-        stagePerfStart = perfNow_();
         try {
             const decodedIntervals = Object.fromEntries(decoded.map(driver => [driver.raceDataKey || driver.name, driver.segmentTimes]));
-            engineModel = PitGuruRaceEngine.parseRaceData(payload, { laps, decodedIntervals });
-        } catch (e) {
-            if (debugEnabled) console.warn(TAG, "race engine parse failed", e);
+            engineModel = yield* engine.parseRaceDataSteps(payload, { laps, decodedIntervals });
+        } catch {
+            // Build from decoded driver timings if the engine cannot parse this track.
         }
-        perfRecord_("analysis.build.engine", perfNow_() - stagePerfStart, { drivers: engineModel?.drivers?.length || 0 });
+        phases.engine = performance.now() - started;
         const engineByName = new Map();
         const engineById = new Map();
         for (const ed of engineModel?.drivers || []) {
             engineByName.set(normalizeDriverName_(ed.name), ed);
             if (ed.userID) engineById.set(String(ed.userID), ed);
-            if (ed.key) engineById.set(String(ed.key), ed);
+            if (ed.key) engineById.set(ed.key, ed);
         }
         const maxSegments = Math.max(...decoded.map(d => d.segmentTimes.length));
         const segmentsPerLap = Math.max(1, Math.round(maxSegments / Math.max(1, laps)));
-        const lapMeters = trackMeta ? trackMeta.lapKm * 1000 : 0;
-        stagePerfStart = perfNow_();
         const baseSegmentDistances = lapMeters > 0 ? extractSegmentDistances_(payload, segmentsPerLap, lapMeters) : [];
-        const routeModel = lapMeters > 0 && !heavyStats.heavyRace ? buildRouteModelFromPayload_(payload, lapMeters, trackName) : null;
-        maybePersistTrackRouteFromPayload_(payload, trackName, routeModel);
-        perfRecord_("analysis.build.geometry", perfNow_() - stagePerfStart, { deferredRoute: heavyStats.heavyRace && lapMeters > 0 });
         const sectorSplitIndexes = makeSectorSplitIndexes_(segmentsPerLap);
         const expectedSegments = segmentsPerLap * laps;
-        stagePerfStart = perfNow_();
-        const drivers = decoded.map(d => {
+        started = performance.now();
+        const drivers = [];
+        for (const d of decoded) {
             const engineDriver = engineById.get(String(d.driverId || "")) || engineByName.get(normalizeDriverName_(d.name)) || null;
             const segmentTimes = engineDriver?.intervalsSeconds || d.segmentTimes;
             const timingDriver = segmentTimes === d.segmentTimes ? d : { ...d, segmentTimes };
@@ -6846,7 +7051,7 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
             const bestLap = lapTimes.length ? Math.min(...lapTimes) : null;
             const avgLap = lapTimes.length ? lapTimes.reduce((a, b) => a + b, 0) / lapTimes.length : null;
             const idealLap = [1, 2, 3].map(sec => Math.min(...sectorTimes.filter(x => x.sector === sec).map(x => x.seconds))).filter(Number.isFinite).reduce((a, b) => a + b, 0);
-            return {
+            const driver = {
                 ...d,
                 segmentTimes,
                 driverId: d.driverId || engineDriver?.userID || "",
@@ -6877,48 +7082,109 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
                 longestLeadStintSeconds: 0,
                 leadChanges: 0
             };
-        });
-        perfRecord_("analysis.build.drivers", perfNow_() - stagePerfStart, { drivers: drivers.length, points: heavyStats.estimatedPoints });
+            if (raceIndexes) Object.assign(driver, buildDriverTimingIndexes_(driver, laps, segmentsPerLap));
+            drivers.push(driver);
+            yield;
+        }
+        phases.drivers = performance.now() - started;
+        return { engineModel, segmentsPerLap, sectorSplitIndexes, segmentDistancesMeters: baseSegmentDistances, drivers, phases };
+    }
+
+    function buildDriverTimingIndexes_(driver, laps, segmentsPerLap) {
+        const speedBySegment = [];
+        const longGBySegment = [];
+        const segmentTimes = driver.segmentTimes || [];
+        const segmentDistances = driver.segmentDistancesMeters || [];
+        for (let i = 0; i < segmentTimes.length; i++) {
+            const segSeconds = Number(segmentTimes[i]) || 0;
+            const segMeters = Number(segmentDistances[i]) || 0;
+            const speed = segSeconds > 0 && segMeters > 0 ? segMeters / segSeconds : NaN;
+            speedBySegment[i] = speed;
+            if (i > 0) {
+                const prevSpeed = speedBySegment[i - 1];
+                const prevSeconds = Number(segmentTimes[i - 1]) || 0;
+                const dt = (segSeconds + prevSeconds) / 2;
+                longGBySegment[i] = calibrateLongitudinalG_(Number.isFinite(speed) && Number.isFinite(prevSpeed) && dt > 0 ? ((speed - prevSpeed) / dt) / 9.80665 : NaN);
+            } else {
+                longGBySegment[i] = NaN;
+            }
+        }
+
+        const lapEndTimes = [];
+        const completedByLap = [];
+        for (let lap = 1; lap <= laps; lap++) {
+            const endIndex = lap * segmentsPerLap - 1;
+            const endTime = driver.cumulativeTimes?.[endIndex];
+            lapEndTimes[lap] = Number.isFinite(endTime) ? endTime : Infinity;
+            completedByLap[lap] = Number.isFinite(endTime);
+        }
+
+        const bestSectors = { 1: NaN, 2: NaN, 3: NaN };
+        for (const sector of driver.sectorTimes || []) {
+            const sec = Number(sector?.sector);
+            const seconds = Number(sector?.seconds);
+            if (![1, 2, 3].includes(sec) || !Number.isFinite(seconds)) continue;
+            if (!Number.isFinite(bestSectors[sec]) || seconds < bestSectors[sec]) bestSectors[sec] = seconds;
+        }
+        return {
+            _mpgSpeedMpsBySegment: speedBySegment,
+            _mpgLongGBySegment: longGBySegment,
+            _mpgCurvatureRouteModel: null,
+            _mpgCurvatureBySegment: null,
+            _mpgLapEndTimes: lapEndTimes,
+            _mpgCompletedByLap: completedByLap,
+            _mpgBestSectorByNumber: bestSectors
+        };
+    }
+
+    function raceTimingContext_(payload) {
+        const trackName = extractTrackNameFromPayloadOrMeta_(payload);
+        const trackKey = makeTrackLookupKey_(trackName);
+        const trackMeta = TRACK_META[trackKey] || null;
+        const laps = extractLapsFromPayloadOrUi_(payload);
+        const lapMeters = trackMeta ? trackMeta.lapKm * 1000 : 0;
+        return { trackName, trackKey, trackMeta, laps, lapMeters, raceIndexes: PHASE_REWRITE_FLAGS.raceIndexes };
+    }
+
+    function applyRaceTiming_(payload, context, timing, started, workerUsed) {
+        if (!timing?.drivers?.length) return null;
+        const { engineModel, segmentsPerLap, sectorSplitIndexes, segmentDistancesMeters, drivers, phases } = timing;
+        const { trackName, trackKey, trackMeta, laps, lapMeters } = context;
+        for (const [name, ms] of Object.entries(phases)) {
+            perfRecord_("analysis.build." + name, ms, { drivers: drivers.length, worker: workerUsed });
+        }
+        if (workerUsed) {
+            for (const driver of drivers) driver.car = toOgCarName_(driver.car);
+            for (const driver of engineModel?.drivers || []) driver.car = toOgCarName_(driver.car);
+        }
+        const identity = bigRaceCacheIdentity_(payload);
+        const heavyStats = identity.heavy;
+        lastHeavyRaceStats = heavyStats;
+        const geometryStarted = perfNow_();
+        const routeModel = lapMeters > 0 && !heavyStats.heavyRace ? buildRouteModelFromPayload_(payload, lapMeters, trackName) : null;
+        maybePersistTrackRouteFromPayload_(payload, trackName, routeModel);
+        perfRecord_("analysis.build.geometry", perfNow_() - geometryStarted, { deferredRoute: heavyStats.heavyRace && lapMeters > 0 });
         analysis = {
-            raceId: extractRaceIdFromPayloadOrUrl_(payload),
-            trackName,
-            trackKey,
-            trackMeta,
-            laps,
+            raceId: extractRaceIdFromPayloadOrUrl_(payload), trackName, trackKey, trackMeta, laps,
             heavyRace: heavyStats.heavyRace,
             heavyRaceStats: heavyStats,
-            bigRaceCacheKey: bigRaceIdentity.key,
-            bigRaceStaticSignature: bigRaceIdentity.signature,
-            processedSummary: boundedMapGet_(bigRaceProcessedSummaryCache, bigRaceIdentity.key) || null,
-            segmentsPerLap,
-            lapMeters,
-            engineModel,
-            segmentDistancesMeters: baseSegmentDistances,
-            routeModel,
-            sectorSplitIndexes,
-            payload,
-            drivers,
-            leadStatsReady: false,
-            sectorWinsReady: false
+            bigRaceCacheKey: identity.key,
+            bigRaceStaticSignature: identity.signature,
+            processedSummary: boundedMapGet_(bigRaceProcessedSummaryCache, identity.key) || null,
+            segmentsPerLap, lapMeters, engineModel, segmentDistancesMeters, routeModel, sectorSplitIndexes,
+            payload, drivers, leadStatsReady: false, sectorWinsReady: false
         };
-        stagePerfStart = perfNow_();
+        const indexStarted = perfNow_();
         buildAnalysisIndexes_(analysis);
         resetAnalysisRuntimeCaches_();
-        perfRecord_("analysis.build.indexes", perfNow_() - stagePerfStart, { drivers: drivers.length });
-        stagePerfStart = perfNow_();
+        perfRecord_("analysis.build.indexes", perfNow_() - indexStarted, { drivers: drivers.length });
+        const enrichStarted = perfNow_();
         applyDriverIntelToModel_();
         syncRaceMetaFromAnalysis_();
-        persistBigRaceProcessedSummary_(analysis);
         if (heavyStats.heavyRace) scheduleAnalysisRouteModel_(analysis, 1200);
-        perfRecord_("analysis.build.enrich", perfNow_() - stagePerfStart, { drivers: drivers.length });
+        perfRecord_("analysis.build.enrich", perfNow_() - enrichStarted, { drivers: drivers.length });
+        perfRecord_("analysis.build", perfNow_() - started, { drivers: drivers.length, laps, heavy: heavyStats.heavyRace, worker: workerUsed });
         return analysis;
-        } finally {
-            perfRecord_("analysis.build", perfNow_() - analysisPerfStart, {
-                drivers: analysis?.drivers?.length || 0,
-                laps: analysis?.laps || 0,
-                heavy: !!analysis?.heavyRace
-            });
-        }
     }
 
     function scheduleAnalysisRouteModel_(model, delayMs = 250) {
@@ -7010,49 +7276,6 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
             const name = normalizeDriverName_(driver.name || "");
             if (id && !driverById.has(id)) driverById.set(id, driver);
             if (name && !driverByName.has(name)) driverByName.set(name, driver);
-
-            const speedBySegment = [];
-            const longGBySegment = [];
-            const segmentTimes = driver.segmentTimes || [];
-            const segmentDistances = driver.segmentDistancesMeters || [];
-            for (let i = 0; i < segmentTimes.length; i++) {
-                const segSeconds = Number(segmentTimes[i]) || 0;
-                const segMeters = Number(segmentDistances[i]) || 0;
-                const speed = segSeconds > 0 && segMeters > 0 ? segMeters / segSeconds : NaN;
-                speedBySegment[i] = speed;
-                if (i > 0) {
-                    const prevSpeed = speedBySegment[i - 1];
-                    const prevSeconds = Number(segmentTimes[i - 1]) || 0;
-                    const dt = (segSeconds + prevSeconds) / 2;
-                    longGBySegment[i] = calibrateLongitudinalG_(Number.isFinite(speed) && Number.isFinite(prevSpeed) && dt > 0 ? ((speed - prevSpeed) / dt) / 9.80665 : NaN);
-                } else {
-                    longGBySegment[i] = NaN;
-                }
-            }
-            driver._mpgSpeedMpsBySegment = speedBySegment;
-            driver._mpgLongGBySegment = longGBySegment;
-            driver._mpgCurvatureRouteModel = null;
-            driver._mpgCurvatureBySegment = null;
-
-            const lapEndTimes = [];
-            const completedByLap = [];
-            for (let lap = 1; lap <= laps; lap++) {
-                const endIndex = lap * segmentsPerLap - 1;
-                const endTime = driver.cumulativeTimes?.[endIndex];
-                lapEndTimes[lap] = Number.isFinite(endTime) ? endTime : Infinity;
-                completedByLap[lap] = Number.isFinite(endTime);
-            }
-            driver._mpgLapEndTimes = lapEndTimes;
-            driver._mpgCompletedByLap = completedByLap;
-
-            const bestSectors = { 1: NaN, 2: NaN, 3: NaN };
-            for (const sector of driver.sectorTimes || []) {
-                const sec = Number(sector?.sector);
-                const seconds = Number(sector?.seconds);
-                if (![1, 2, 3].includes(sec) || !Number.isFinite(seconds)) continue;
-                if (!Number.isFinite(bestSectors[sec]) || seconds < bestSectors[sec]) bestSectors[sec] = seconds;
-            }
-            driver._mpgBestSectorByNumber = bestSectors;
 
             for (const item of driver.validLapTimes || []) {
                 const seconds = Number(item?.seconds);
@@ -7568,10 +7791,10 @@ self.onmessage=event=>{const id=event.data&&event.data.id;try{const root=JSON.pa
                 name: String(d.name || ""),
                 crashed: !!d.crashed,
                 finalTime: Number(d.finalTime || 0),
-                segmentTimes: (d.segmentTimes || []).map(Number),
-                cumulativeTimes: (d.cumulativeTimes || []).map(Number),
-                cumulativeDistances: (d.cumulativeDistances || []).map(Number),
-                segmentDistancesMeters: (d.segmentDistancesMeters || []).map(Number),
+                segmentTimes: d.segmentTimes,
+                cumulativeTimes: d.cumulativeTimes,
+                cumulativeDistances: d.cumulativeDistances,
+                segmentDistancesMeters: d.segmentDistancesMeters,
                 sectorTimes: (d.sectorTimes || []).map(s => ({
                     lap: Number(s.lap || 0),
                     sector: Number(s.sector || 0),
@@ -11926,6 +12149,7 @@ img.carIcon{
             raceMeta?.raceId
         );
         if (!allowed) {
+            cancelRaceTimingJob_();
             disconnectJoinRaceObserver_();
             if (clearOnRaceChange && hadRaceState) {
                 clearView_({ suppressCurrentPayload: false });
@@ -12190,7 +12414,7 @@ img.carIcon{
             if (!closest || gap < closest.gap) closest = { gap, cur, ahead };
         }
 
-        const segmentRows = analysis.drivers.reduce((sum, d) => sum + (Array.isArray(d.segmentTimes) ? d.segmentTimes.length : 0), 0);
+        const segmentRows = analysis.drivers.reduce((sum, d) => sum + (d.segmentTimes?.length || 0), 0);
         const lapRows = analysis.drivers.reduce((sum, d) => sum + (Array.isArray(d.validLapTimes) ? d.validLapTimes.length : 0), 0);
         const kpis = [
             { label: "Winner", value: winner?.name || "--", note: winner?.car ? toOgCarName_(winner.car) : "" },
@@ -13264,6 +13488,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         btn.style.display = "none";
         keepWindowInBounds_(win, "win", { persist: false });
         saveWinOpen_(true);
+        scheduleRender_({ data: true, layout: true, status: true });
     }
 
     function closeWin_() {
@@ -13627,6 +13852,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         if (!opts.keepAnalysis && opts.suppressCurrentPayload === false) clearedRaceDataKey = "";
         else if (!opts.keepAnalysis && currentPayload) clearedRaceDataKey = raceDataPayloadKey_(currentPayload);
         latestRaceDataPayload = null;
+        cancelRaceTimingJob_();
         analysis = null;
         analysisFocusMode = "auto";
         analysisFocusDriverId = "";
@@ -13726,6 +13952,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         if (!modal || !panel) return;
         modal.style.display = settingsOpen ? "flex" : "none";
         if (!settingsOpen) return;
+        const diagnostics = heavyRaceDebugLine_();
         const key = [
             theme, allowPreFinishPreview ? 1 : 0, speedUnit, updateRateMs, telemetrySmoothing,
             debugEnabled ? 1 : 0, enablePredictions ? 1 : 0, useHistoryPredictions ? 1 : 0, useApiPredictions ? 1 : 0,
@@ -13735,7 +13962,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             fuelEnabled ? 1 : 0, fuelDisplayStyle, experimentalGyroTrace ? 1 : 0,
             bigRaceSafeMode ? 1 : 0, bigRaceSafeModeActive_() ? 1 : 0,
             performancePreset, visibleRaceScanMs, participantScanMs, driverIdLookupMs, driverIntelSettleMs, participantScanRepeat, focusedRowWindowEachSide,
-            heavyRaceDebugLine_()
+            diagnostics
         ].join("|");
         if (panel.dataset.renderKey === key && panel.children.length) return;
         const active = document.activeElement;
@@ -13820,8 +14047,8 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
           <section class="mpg-settings-section">
             <div class="mpg-section-head"><h3>Advanced</h3><p>Diagnostics and script behavior.</p></div>
             <label class="mpg-checkline"><input id="mpgDebug" type="checkbox"${debugEnabled ? " checked" : ""}> Debug logging</label>
-            <p class="mpg-section-note mono">${esc_(heavyRaceDebugLine_())}</p>
-            <p class="mpg-section-note">Pit Guru analyses data delivered to the current Torn racing page. It does not use external servers. Speed and G values are estimated from segment timing and official track distance.</p>
+            <p class="mpg-section-note mono">${esc_(diagnostics)}</p>
+            <p class="mpg-section-note">Pit Guru analyses data delivered to the current Torn racing page. Optional Driver Intel and the hosted Player can contact external services. Speed and G values are estimated from segment timing and official track distance.</p>
           </section>
 
           <section class="mpg-settings-section">
@@ -15315,8 +15542,6 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
     function renderAnalysis_() {
         const renderPerfStart = perfNow_();
         try {
-        renderSettingsPanel_();
-        renderGarageModal_();
         renderModeBar_();
         renderDriverRowsCurrent = 0;
         renderDriverRowsTotalCurrent = fieldSize_();
@@ -15345,11 +15570,17 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
                 updateAnalysisStageStatus_(body, 0, false);
                 return true;
             }
-            if (status) status.textContent = "WAITING · racingData JSON not captured";
-            const waitingKey = `waiting-json|${analysisMode}|${theme}`;
+            const timingCaptured = Boolean(payload) && raceDataUsableForAnalysis_(payload);
+            const waitingForStart = timingCaptured && deferHeavyRaceWork_(payload);
+            if (status) status.textContent = timingCaptured
+                ? (waitingForStart ? "READY · Race timing captured, waiting for start" : "LOADING · Preparing race timing")
+                : "WAITING · racingData JSON not captured";
+            const waitingKey = `waiting-json|${analysisMode}|${theme}|${timingCaptured}|${waitingForStart}`;
             if (body.dataset.renderKey !== waitingKey) {
                 body.dataset.renderKey = waitingKey;
-                body.innerHTML = analysisStageHtml_(0, false) + `<div class="mpg-card"><div class="mpg-empty-title">Waiting for racingData</div><p class="mpg-note">Pit Guru now reads Torn's delivered racingData JSON only. Page leaderboard and lap UI scraping are disabled.</p><p class="mpg-note">Open the race before it starts, or load a replay/log that provides racingData, and this panel will fill automatically.</p></div>`;
+                body.innerHTML = analysisStageHtml_(0, false) + (timingCaptured
+                    ? `<div class="mpg-card"><div class="mpg-empty-title">${waitingForStart ? "Race timing captured" : "Preparing race timing"}</div></div>`
+                    : `<div class="mpg-card"><div class="mpg-empty-title">Waiting for racingData</div><p class="mpg-note">Pit Guru now reads Torn's delivered racingData JSON only. Page leaderboard and lap UI scraping are disabled.</p><p class="mpg-note">Open the race before it starts, or load a replay/log that provides racingData, and this panel will fill automatically.</p></div>`);
                 recordRenderInstrumentation_(true);
                 statusOnlyRenderPending = false;
             }
@@ -17639,7 +17870,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         const rendered = Number(stats.renderedRows || 0);
         const total = Number(stats.totalRows || heavy.drivers || fieldSize_() || 0);
         const payload = latestRaceDataPayload || analysis?.payload || null;
-        const cacheKey = payload ? bigRaceCacheIdentity_(payload).key : "";
+        const cacheKey = payload ? raceDataIdentityByPayload.get(payload)?.key || "" : "";
         const rawState = cacheKey && bigRaceRawStoredKeys.has(cacheKey) ? "stored" : "pending";
         const summaryState = cacheKey && (bigRaceSummaryStoredKeys.has(cacheKey) || bigRaceProcessedSummaryCache.has(cacheKey)) ? "stored" : (cacheKey && bigRaceSummaryInFlightKeys.has(cacheKey) ? "building" : "pending");
         const worker = bigRaceCacheStatus.workerUsed ? ", worker: used" : "";
@@ -17648,11 +17879,13 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
         const perf = perfStatsSnapshot_();
         const renderPerf = perf["render.analysis"] || perf["render.total"] || {};
         const buildPerf = perf["analysis.build"] || {};
+        const buildSample = buildPerf.samples?.at(-1);
+        const buildMode = buildSample?.meta?.heavy ? (buildSample.meta.worker ? " (worker)" : " (sliced)") : "";
         const aggregate = aggregateWorkerLastStatus ? ` Aggregate worker: ${aggregateWorkerLastStatus}${aggregateWorkerLastMs ? ` ${aggregateWorkerLastMs}ms` : ""}${aggregateWorkerLastError ? ` (${aggregateWorkerLastError})` : ""}.` : "";
         const cache = phaseCacheStats_();
         const warm = cache.warmRestore?.restoredKey ? `, warm restore ${cache.warmRestore.verifiedAt ? "verified" : "pending"}` : "";
         const safe = bigRaceSafeModeActive_() ? ` Safe Mode: active, skips ${JSON.stringify(bigRaceSafeModeSkips)}.` : ` Safe Mode: ${bigRaceSafeMode ? "armed" : "off"}.`;
-        return `Heavy mode: ${heavyRaceLightweightMode_() ? "ON" : "OFF"}, estimated points: ${Math.round(heavy.estimatedPoints || 0).toLocaleString()}, racingData fetches: ${stats.fetches || 0}, duplicate payloads skipped: ${stats.duplicatePayloadsSkipped || 0}, rendered rows: ${rendered}/${total}.${safe} Big Race cache: raw ${rawState}, summary ${summaryState}${worker}${pruned}${error}${warm}. Perf: render ${renderPerf.lastMs || 0}/${renderPerf.maxMs || 0}ms, build ${buildPerf.lastMs || 0}/${buildPerf.maxMs || 0}ms. Memory caches: payloads ${cache.payloads}/${RACE_DATA_PAYLOAD_CACHE_MAX}, states ${cache.acceptedStates}/${RACE_DATA_META_CACHE_MAX}, summaries ${cache.bigRaceSummaries}/${BIG_RACE_SUMMARY_MEMORY_MAX}, frames ${cache.frameRows}/${FRAME_ROWS_CACHE_MAX}, telemetry ${cache.telemetryStats}/${TELEMETRY_STATS_CACHE_MAX}, sectors ${cache.sectorSnapshots}/${SECTOR_SNAPSHOT_CACHE_MAX}, images ${cache.optionalImages}/${OPTIONAL_IMAGE_CACHE_MAX}, ids ${cache.driverIdLookups}/${DRIVER_ID_LOOKUP_CACHE_MAX}, intel ${cache.driverIntelEntries}/${DRIVER_INTEL_CACHE_MAX}, history ${cache.driverHistoryEntries}/${DRIVER_HISTORY_CACHE_MAX}, cleanup ${cache.lifecycleCleanup.runs || 0}.${aggregate}`;
+        return `Heavy mode: ${heavyRaceLightweightMode_() ? "ON" : "OFF"}, estimated points: ${Math.round(heavy.estimatedPoints || 0).toLocaleString()}, racingData fetches: ${stats.fetches || 0}, duplicate payloads skipped: ${stats.duplicatePayloadsSkipped || 0}, rendered rows: ${rendered}/${total}.${safe} Big Race cache: raw ${rawState}, summary ${summaryState}${worker}${pruned}${error}${warm}. Perf: render ${renderPerf.lastMs || 0}/${renderPerf.maxMs || 0}ms, build ${buildPerf.lastMs || 0}/${buildPerf.maxMs || 0}ms${buildMode}. Memory caches: payloads ${cache.payloads}/${RACE_DATA_PAYLOAD_CACHE_MAX}, states ${cache.acceptedStates}/${RACE_DATA_META_CACHE_MAX}, summaries ${cache.bigRaceSummaries}/${BIG_RACE_SUMMARY_MEMORY_MAX}, frames ${cache.frameRows}/${FRAME_ROWS_CACHE_MAX}, telemetry ${cache.telemetryStats}/${TELEMETRY_STATS_CACHE_MAX}, sectors ${cache.sectorSnapshots}/${SECTOR_SNAPSHOT_CACHE_MAX}, images ${cache.optionalImages}/${OPTIONAL_IMAGE_CACHE_MAX}, ids ${cache.driverIdLookups}/${DRIVER_ID_LOOKUP_CACHE_MAX}, intel ${cache.driverIntelEntries}/${DRIVER_INTEL_CACHE_MAX}, history ${cache.driverHistoryEntries}/${DRIVER_HISTORY_CACHE_MAX}, cleanup ${cache.lifecycleCleanup.runs || 0}.${aggregate}`;
     }
 
     function scheduleRender_(dirty = null) {
@@ -17679,6 +17912,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
 
     function scheduleLiveLoopRender_() {
         if (!analysis) return false;
+        if (document.getElementById("rtLapWin")?.style.display === "none" && !settingsOpen && !garageOpen) return false;
         const elapsed = getVisualElapsed_();
         const replayMoment = shouldRenderReplayMoment_();
         const replayAtEnd = replayMoment && maxAnalysisFinalTime_() > 0 && elapsed >= maxAnalysisFinalTime_() - 0.05;
@@ -17701,11 +17935,25 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
     }
 
     function render_() {
+        const win = document.getElementById("rtLapWin");
+        const mainVisible = Boolean(win) && win.style.display !== "none";
+        const count = analysis?.drivers?.length || preRaceParticipants.length || directRacingDataParticipants.length || 0;
+        const launcherCount = document.getElementById("rtBtnCount");
+        const launcherDot = document.getElementById("rtBtnDot");
+        if (launcherCount) {
+            const label = `(${count})`;
+            if (launcherCount.textContent !== label) launcherCount.textContent = label;
+        }
+        if (launcherDot) {
+            const state = latestRaceDataPayload || analysis ? "recDot" : "recDot off";
+            if (launcherDot.className !== state) launcherDot.className = state;
+        }
+        if (settingsOpen || document.getElementById("mpgSettingsModal")?.style.display === "flex") renderSettingsPanel_();
+        if (garageOpen || document.getElementById("mpgGarageModal")?.style.display === "flex") renderGarageModal_();
+        if (!mainVisible && !(recordsOpen && recordsDetached)) return;
         ensureRaceMeta_();
         applyTheme_();
-        const btnDot = document.getElementById("rtBtnDot");
-        const btnCount = document.getElementById("rtBtnCount");
-        const count = document.getElementById("rtCount");
+        const panelCount = document.getElementById("rtCount");
         const recDot = document.getElementById("rtRecDotInline");
         const recText = document.getElementById("rtRecText");
         const autoClearBtn = document.getElementById("rtAutoClear");
@@ -17742,9 +17990,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
 
         const participantCount = analysis?.drivers?.length || preRaceParticipants.length || raceMetaFromPayload_(latestRaceDataPayload || analysis?.payload || null).currentDrivers || 0;
         const hasJson = !!(latestRaceDataPayload || analysis);
-        if (btnDot) btnDot.className = hasJson ? "recDot" : "recDot off";
-        if (btnCount) btnCount.textContent = `(${participantCount || 0})`;
-        if (count) count.textContent = `(${participantCount || 0})`;
+        if (panelCount) panelCount.textContent = `(${participantCount || 0})`;
         if (autoClearBtn) autoClearBtn.classList.toggle("on", !!clearOnRaceChange);
         if (recordsBtn) recordsBtn.classList.toggle("on", !!recordsOpen);
         if (autoClearText) autoClearText.textContent = clearOnRaceChange ? "Auto-clear ID: ON" : "Auto-clear ID: OFF";
@@ -17910,7 +18156,7 @@ h3{margin:16px 18px 0;font-size:15px}.table-scroll{overflow:auto;max-height:72vh
             }
         }
 
-        if (renderAnalysis_()) {
+        if (mainVisible && renderAnalysis_()) {
             if (analysis && raceTotalEl) {
                 raceTotalEl.textContent = liveTimerText_(getVisualElapsed_(), analysisCanShowFullRace_()) || "—";
             } else if (raceTotalEl) {
